@@ -29,5 +29,6 @@
   },
   "bin": {
     "netizen-credential-register": "src/directory-cli.ts"
-  }
+  },
+  "license": "MIT"
 }

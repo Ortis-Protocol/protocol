@@ -12,7 +12,9 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "start": "tsx src/cli.ts",
     "build": "esbuild src/cli.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/indexer.cjs",
@@ -29,5 +31,6 @@
     "esbuild": "^0.27.7",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3"
-  }
+  },
+  "license": "MIT"
 }

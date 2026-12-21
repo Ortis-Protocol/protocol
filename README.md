@@ -49,4 +49,4 @@ The packages were developed inside the first deployment (the town of Röbel/Mür
 
 ## Licence
 
-AGPL-3.0, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

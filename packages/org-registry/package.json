@@ -13,7 +13,9 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "plan": "tsx src/plan-cli.ts",
     "test": "tsx --test test/*.test.ts",
@@ -28,5 +30,6 @@
     "@types/node": "^22.7.4",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3"
-  }
+  },
+  "license": "MIT"
 }

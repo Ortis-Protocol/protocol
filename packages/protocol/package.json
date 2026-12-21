@@ -10,7 +10,10 @@
     ".": "./src/index.ts",
     "./examples/roebel": "./examples/roebel.netizen.json"
   },
-  "files": ["src", "examples"],
+  "files": [
+    "src",
+    "examples"
+  ],
   "scripts": {
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
@@ -23,5 +26,6 @@
     "@types/node": "^22.7.4",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3"
-  }
+  },
+  "license": "MIT"
 }
