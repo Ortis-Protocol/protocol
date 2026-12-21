@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+import { createGnosisVerifier } from "./chain.js";
+import { createSupabaseRegistry } from "./registry.js";
+import { assertDistinctPaths, syncAllowList } from "./sync.js";
+
+/**
+ * `netizen-relay-sync` — runs on the sovereign node, next to the relay.
+ *
+ * Pull-based on purpose: the node opens outbound connections only, so this adds
+ * no inbound attack surface to the box. Run it as a compose service; a crash
+ * loop with `restart: unless-stopped` is a perfectly good supervisor.
+ */
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`missing required env var: ${name}`);
+    process.exit(2);
+  }
+  return value;
+}
+
+async function main(): Promise<void> {
+  const registry = createSupabaseRegistry({
+    url: required("SUPABASE_URL"),
+    serviceKey: required("SUPABASE_SERVICE_KEY"),
+  });
+  const chain = createGnosisVerifier({
+    rpcUrl: required("GNOSIS_RPC_URL"),
+    citizenNftAddress: required("CITIZEN_NFT_ADDRESS"),
+  });
+  // Default matches what `netizen render` ships as strfry-policy/members.txt and
+  // mounts at /etc/strfry. The currently-live Röbel box predates that naming and
+  // reads citizens.txt — point ALLOWLIST_PATH at it there until it is re-applied.
+  // members.txt = every bound account; citizens.txt (CITIZENS_PATH) = NFT holders only.
+  const allowListPath = process.env.ALLOWLIST_PATH ?? "/etc/strfry/members.txt";
+  const citizensPath = process.env.CITIZENS_PATH ?? "/etc/strfry/citizens.txt";
+  try {
+    assertDistinctPaths(allowListPath, citizensPath);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(2);
+  }
+  const intervalSeconds = Number(process.env.SYNC_INTERVAL_SECONDS ?? 300);
+  const once = process.argv.includes("--once");
+  // The node's own AI agents. Their Nostr key is NIP-06 derived from an agent
+  // smart account, which holds no CitizenNFT — so without this they would be
+  // erased from the allow-list on every pass and could never publish.
+  const agentPubkeys = (process.env.AGENT_PUBKEYS ?? "")
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean);
+  // The publisher derives per-organisation identities from the node secret and
+  // writes their pubkeys here. Re-read every pass: a new organisation must not
+  // wait for a container restart to publish.
+  const extraKeysFile = process.env.EXTRA_KEYS_FILE ?? "";
+
+  const runPass = async (): Promise<void> => {
+    const startedAt = new Date().toISOString();
+    let extraKeys: string[] = [];
+    if (extraKeysFile) {
+      try {
+        const { readFile } = await import("node:fs/promises");
+        extraKeys = (await readFile(extraKeysFile, "utf8"))
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line && !line.startsWith("#"));
+      } catch {
+        // Absent until the publisher's first pass — nothing to merge yet.
+      }
+    }
+    try {
+      const summary = await syncAllowList({
+        fetchRegistry: registry,
+        chain,
+        allowListPath,
+        citizensPath,
+        alwaysAllow: [...agentPubkeys, ...extraKeys],
+        log: (message) => console.log(`[${startedAt}] ${message}`),
+      });
+      if (summary.changed) {
+        console.log(`[${startedAt}] wrote ${summary.allowed} member(s) to ${allowListPath}, ${summary.citizens} citizen(s) to ${citizensPath}`);
+      }
+    } catch (error) {
+      // Fail closed: log loudly, leave the allow-list untouched, try again next tick.
+      console.error(
+        `[${startedAt}] sync pass FAILED — allow-list left unchanged:`,
+        error instanceof Error ? error.message : error,
+      );
+      if (once) process.exitCode = 1;
+    }
+  };
+
+  await runPass();
+  if (once) return;
+
+  console.log(`syncing every ${intervalSeconds}s`);
+  setInterval(() => {
+    void runPass();
+  }, intervalSeconds * 1000);
+}
+
+void main();

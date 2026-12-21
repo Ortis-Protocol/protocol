@@ -1,0 +1,70 @@
+{
+  "nsp": "0",
+  "manifestVersion": "1.0.0",
+  "id": "gnosis-demo",
+  "name": "Netizen Account Gnosis Demo",
+  "type": "community",
+  "chain": {
+    "chainId": 100,
+    "rpc": "https://rpc.gnosischain.com"
+  },
+  "identity": {
+    "idp": {
+      "issuer": "https://id.ortis.app",
+      "discovery": "https://id.ortis.app/.well-known/openid-configuration",
+      "hosted": "external",
+      "jwks": "$DEMO_ID_JWKS",
+      "authMethods": ["email"],
+      "scopes": ["openid"],
+      "claims": ["sub"]
+    },
+    "authBridge": {
+      "provider": "netizen",
+      "chain": 100,
+      "accountType": "erc4337-smart",
+      "chains": [100],
+      "signer": {
+        "url": "https://netizen-account-demo.fly.dev",
+        "masterKey": "$SIGNER_MASTER_KEY",
+        "enabled": true
+      },
+      "bundler": {
+        "enabled": true
+      },
+      "sponsorship": {
+        "enabled": true,
+        "signerKey": "$SIGNER_SPONSOR_KEY",
+        "budgets": [
+          {
+            "chainId": 100,
+            "dailyCapWei": "100000000000000000"
+          }
+        ],
+        "maxVoucherWei": "30000000000000000"
+      },
+      "paymaster": {
+        "100": "0x11ed03Db610c88b010FfE38B13142D3657f2E84f"
+      },
+      "entryPoint": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+      "factory": "0xaac5D4240AF87249B3f71BC8E4A2cae074A3E419",
+      "implementation": "0xBAC849bB641841b44E965fB01A4Bf5F074f84b4D",
+      "validator": "0x845ADb2C711129d4f3966735eD98a9F09fC4cE57"
+    },
+    "relyingParties": [],
+    "membership": {
+      "credential": "demo",
+      "admission": { "attesterBand": "n/a", "sybilTier": "n/a" },
+      "portable": true,
+      "exitable": true
+    },
+    "agentIdentity": {
+      "grant": "client_credentials",
+      "delegation": "rfc8693-act",
+      "killSwitch": true
+    },
+    "federation": { "trustedIssuers": [] }
+  },
+  "services": {
+    "host": { "provider": "fly", "region": "eu-central" }
+  }
+}

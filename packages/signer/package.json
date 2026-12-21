@@ -1,0 +1,33 @@
+{
+  "name": "@ortis-protocol/signer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Netizen node signer — per-member Ethereum keys the node holds, envelope-encrypted at rest, signing silently on request.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": ["src"],
+  "bin": {
+    "netizen-signer": "src/cli.ts"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "build": "esbuild src/cli.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/signer.cjs",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ortis-protocol/nostr": "workspace:*",
+    "jose": "^5.10.0",
+    "viem": "^2.47.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "esbuild": "^0.27.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

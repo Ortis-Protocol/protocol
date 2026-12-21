@@ -1,0 +1,213 @@
+/*
+ * Netizen Connect.
+ *
+ * Every colour resolves from a --nc-* token set by themeToCssVars. There are no literals
+ * here and none in the components, which is the property that keeps a future visual editor
+ * a feature rather than a rewrite. The scrim is derived from the foreground token with
+ * color-mix so even it follows the theme.
+ */
+
+.nc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: color-mix(in srgb, var(--nc-on-surface) 42%, transparent);
+  font-family: var(--nc-font);
+}
+
+.nc-panel {
+  width: 100%;
+  max-width: 420px;
+  background: var(--nc-surface);
+  color: var(--nc-on-surface);
+  border-top-left-radius: calc(var(--nc-radius) * 2);
+  border-top-right-radius: calc(var(--nc-radius) * 2);
+  padding: 24px 22px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 40px color-mix(in srgb, var(--nc-on-surface) 18%, transparent);
+  animation: nc-rise 0.18s ease-out;
+}
+
+@keyframes nc-rise {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+/* Bottom sheet below 640px, centered modal at or above it. */
+@media (min-width: 640px) {
+  .nc-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+  .nc-panel {
+    border-radius: calc(var(--nc-radius) * 2);
+    padding: 28px 26px 24px;
+  }
+}
+
+.nc-panel[data-layout="sheet"] {
+  border-radius: calc(var(--nc-radius) * 2) calc(var(--nc-radius) * 2) 0 0;
+}
+
+.nc-logo {
+  display: block;
+  height: 24px;
+  width: auto;
+  margin-bottom: 16px;
+}
+
+.nc-title {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.nc-subtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nc-muted);
+}
+
+.nc-context {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--nc-muted);
+}
+
+.nc-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.nc-method {
+  width: 100%;
+  padding: 13px 16px;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--nc-line);
+  border-radius: var(--nc-radius);
+  background: var(--nc-surface);
+  color: var(--nc-on-surface);
+  transition: border-color 0.14s ease;
+}
+
+.nc-method:hover {
+  border-color: var(--nc-on-surface);
+}
+
+.nc-method--primary {
+  background: var(--nc-accent);
+  color: var(--nc-on-accent);
+  border-color: var(--nc-accent);
+}
+
+.nc-close {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--nc-muted);
+}
+
+.nc-trigger {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 16px;
+  cursor: pointer;
+  border-radius: var(--nc-radius);
+  border: 1px solid var(--nc-accent);
+  background: var(--nc-accent);
+  color: var(--nc-on-accent);
+}
+
+.nc-trigger--account {
+  background: var(--nc-surface);
+  color: var(--nc-on-surface);
+  border-color: var(--nc-line);
+}
+
+.nc-account {
+  position: relative;
+  display: inline-block;
+}
+
+.nc-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  display: block;
+  min-width: 220px;
+  padding: 6px;
+  background: var(--nc-surface);
+  color: var(--nc-on-surface);
+  border: 1px solid var(--nc-line);
+  border-radius: var(--nc-radius);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--nc-on-surface) 14%, transparent);
+}
+
+.nc-menu-head {
+  display: block;
+  padding: 10px 10px 12px;
+  border-bottom: 1px solid var(--nc-line);
+}
+
+.nc-menu-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.nc-menu-org,
+.nc-menu-roles {
+  display: block;
+  font-size: 12.5px;
+  color: var(--nc-muted);
+}
+
+.nc-menu-item {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  border: 0;
+  border-radius: calc(var(--nc-radius) - 2px);
+  background: transparent;
+  color: var(--nc-on-surface);
+}
+
+.nc-menu-item:hover {
+  background: color-mix(in srgb, var(--nc-on-surface) 6%, transparent);
+}
+
+.nc-backdrop :focus-visible {
+  outline: 2px solid var(--nc-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-panel {
+    animation: none;
+  }
+}
