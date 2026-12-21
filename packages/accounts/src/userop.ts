@@ -172,3 +172,19 @@ export function toRpcUserOperation(op: PackedUserOperation, signature: `0x${stri
   }
   return rpc;
 }
+
+/** Type-only twin of `@ortis-protocol/signer`'s `UserOperationV07`: the
+ * stable fields a sponsorship voucher is signed over. Declared here so the
+ * published package carries no type import from the server-side signer;
+ * the two are structurally identical and must stay so. */
+export interface UserOperationV07 {
+  sender: `0x${string}`;
+  nonce: bigint;
+  initCode: `0x${string}`;
+  callData: `0x${string}`;
+  accountGasLimits: `0x${string}`;
+  preVerificationGas: bigint;
+  gasFees: `0x${string}`;
+  paymasterVerificationGasLimit: bigint;
+  paymasterPostOpGasLimit: bigint;
+}

@@ -27,7 +27,7 @@ export type { ChainReaderOpts, VerifiedReadPolicy } from "./chain.js";
 // `sponsorUserOperation` without adding its own direct dependency on
 // `@ortis-protocol/signer` — type-only, so nothing about this package's
 // runtime footprint changes.
-export type { UserOperationV07 } from "@ortis-protocol/signer";
+export type { UserOperationV07 } from "./userop.js";
 
 /**
  * Builds a `NodeAccount` for whichever provider a node's manifest declares.

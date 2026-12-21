@@ -1,4 +1,4 @@
-import type { UserOperationV07 } from "@ortis-protocol/signer";
+import type { UserOperationV07 } from "./userop.js";
 import type { UserOperationReceipt } from "./bundler.js";
 import type { Call, PackedUserOperation } from "./userop.js";
 

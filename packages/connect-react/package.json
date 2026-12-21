@@ -1,7 +1,6 @@
 {
   "name": "@ortis-protocol/connect-react",
   "version": "0.1.0",
-  "private": true,
   "description": "Netizen Connect — a branded sign-in surface: button, method picker, and connected account menu. No vendor SDK, no vendor branding.",
   "type": "module",
   "main": "src/index.ts",
@@ -12,11 +11,15 @@
     "./methods": "./src/methods.ts"
   },
   "files": [
-    "src"
+    "dist",
+    "README.md",
+    "src/styles.css"
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsup",
+    "prepack": "pnpm run build"
   },
   "peerDependencies": {
     "react": "^19",
@@ -32,7 +35,33 @@
     "react-dom": "19.2.4",
     "typescript": "^5.6.3",
     "vitest": "^4.1.8",
-    "@types/node": "^22.7.4"
+    "@types/node": "^22.7.4",
+    "tsup": "^8.3.5"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "sideEffects": [
+    "*.css"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./styles.css": "./src/styles.css",
+      "./methods": {
+        "types": "./dist/methods.d.ts",
+        "default": "./dist/methods.js"
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ortis-Protocol/protocol.git",
+    "directory": "packages/connect-react"
+  },
+  "homepage": "https://github.com/Ortis-Protocol/protocol/tree/main/packages/connect-react#readme"
 }

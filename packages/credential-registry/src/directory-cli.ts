@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env node
 /**
  * netizen-credential-register — rebuild the credential register from logs alone.
  *

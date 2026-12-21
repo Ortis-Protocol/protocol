@@ -7,7 +7,7 @@
  * returned object.
  */
 import { NOSTR_KEY_DERIVATION_MESSAGE, deriveNostrIdentity } from "@ortis-protocol/nostr";
-import type { UserOperationV07 } from "@ortis-protocol/signer";
+import type { UserOperationV07 } from "./userop.js";
 import {
   BudgetExhaustedError,
   NeedsStepUpError,

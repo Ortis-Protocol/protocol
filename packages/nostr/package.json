@@ -1,7 +1,6 @@
 {
   "name": "@ortis-protocol/nostr",
   "version": "0.1.0",
-  "private": true,
   "description": "Netizen Nostr primitives — wallet-derived identity, NIP-01 events, wallet↔npub binding proofs, minimal relay client.",
   "type": "module",
   "main": "src/index.ts",
@@ -10,11 +9,14 @@
     ".": "./src/index.ts"
   },
   "files": [
-    "src"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsup src/index.ts --format esm --dts --clean --target es2022",
+    "prepack": "pnpm run build"
   },
   "dependencies": {
     "@noble/ciphers": "1.3.0",
@@ -25,7 +27,26 @@
   "devDependencies": {
     "@types/node": "^22.7.4",
     "tsx": "^4.19.2",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "tsup": "^8.3.5"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ortis-Protocol/protocol.git",
+    "directory": "packages/nostr"
+  },
+  "homepage": "https://github.com/Ortis-Protocol/protocol/tree/main/packages/nostr#readme"
 }

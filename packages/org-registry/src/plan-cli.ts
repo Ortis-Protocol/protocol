@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env node
 /**
  * netizen-org-plan — dry-run plan for moving orgs onto Safes (OSP-14).
  *

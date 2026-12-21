@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+#!/usr/bin/env node
 /**
  * netizen-org-directory — rebuild the org directory from OrgRegistry logs alone.
  *

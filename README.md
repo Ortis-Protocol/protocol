@@ -50,3 +50,19 @@ The packages were developed inside the first deployment (the town of Röbel/Mür
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
+
+## Publishing
+
+Nine libraries are published to npm under `@ortis-protocol`: `protocol`, `nostr`, `record-client`,
+`org-registry`, `credential-registry`, `accounts`, `router`, `workspace`, `connect-react`. Inside this
+repo they resolve to `src`; on publish, `publishConfig` points them at the `dist` build (ESM plus type
+declarations, built by `prepack`).
+
+```sh
+npm login                 # a member of the ortis-protocol npm org
+pnpm release              # publishes every public package whose version is not on npm yet
+```
+
+The node services (`indexer`, `publisher`, `gateway`, `facilitator`, `relay-sync`, `signer`,
+`agent-watcher`) and `cli` stay `private`: they are deployed from this repo as bundles, and `cli`
+reaches into sibling packages by path.

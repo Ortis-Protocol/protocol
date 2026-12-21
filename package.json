@@ -8,7 +8,9 @@
   },
   "scripts": {
     "test": "pnpm -r --workspace-concurrency=1 test",
-    "typecheck": "pnpm -r --if-present typecheck"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present --filter './packages/{protocol,nostr,record-client,org-registry,credential-registry,accounts,router,workspace,connect-react}' run build",
+    "release": "pnpm -r publish --access public"
   },
   "license": "MIT"
 }
