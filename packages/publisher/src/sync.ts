@@ -20,12 +20,14 @@ import {
   orgPostToSpec,
   orgToSpec,
   proposalToSpec,
+  MAPPER_VERSION,
   unixFromUpdatedAt,
   TOWN_SCOPE,
   type MenuInput,
   type PublishSpec,
 } from "./mappers.js";
 import { drainOutbox, resolvePubkeys } from "./outbox.js";
+import { campaignToSpec, campaignTotals, membershipOfferToSpec, membershipStats, sponsorsToSpec, SPONSORS_LEDGER_SOURCE } from "./orgtools.js";
 import { buergervotumToSpec, contractToSpec, payoutLineToSpec, taskToSpec } from "./vorhaben.js";
 
 /**
@@ -47,7 +49,7 @@ import { buergervotumToSpec, contractToSpec, payoutLineToSpec, taskToSpec } from
 
 export type DatasetName =
   | "events" | "cinema" | "orgs" | "articles" | "marketplace" | "deals"
-  | "news" | "businesses" | "notices" | "menus" | "proposals" | "forum" | "vorhaben";
+  | "news" | "businesses" | "notices" | "menus" | "proposals" | "forum" | "vorhaben" | "orgtools";
 
 /** One ledger row per published event that a spec asked to record. */
 export interface LedgerRow {
@@ -96,6 +98,9 @@ export interface PublisherDeps {
    * drain is skipped and only the Vorhaben state events publish.
    */
   updateRow?: (table: string, query: string, body: Record<string, unknown>) => Promise<void>;
+  /** Public https base of the node's web app, e.g. "https://www.roebel.app": lets
+   * `orgtools` events link to the join route and the campaign page. */
+  publicBase?: string;
   insertRow?: (table: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
@@ -110,7 +115,7 @@ export interface PublishSummary {
 
 /** Build the full spec list for one pass. Exposed for tests. */
 export async function buildSpecs(
-  deps: Pick<PublisherDeps, "datasets" | "fetchRows" | "nodeId" | "governor" | "log"> & { nodeSecret?: string },
+  deps: Pick<PublisherDeps, "datasets" | "fetchRows" | "nodeId" | "governor" | "log" | "publicBase"> & { nodeSecret?: string },
 ): Promise<PublishSpec[]> {
   const specs: PublishSpec[] = [];
   // Vorhaben state first: the proposals dataset needs its task ids and freshness for the head tags.
@@ -135,7 +140,7 @@ export async function buildSpecs(
   // "personal accounts stay off the record" rule is enforced against it.
   // Menus also need it to scope org-owned restaurants correctly.
   let orgRows: Record<string, unknown>[] = [];
-  if (wantsOrgs || wantsEvents || deps.datasets.includes("menus") || deps.datasets.includes("forum")) {
+  if (wantsOrgs || wantsEvents || deps.datasets.includes("menus") || deps.datasets.includes("forum") || deps.datasets.includes("orgtools")) {
     orgRows = await deps.fetchRows(
       "accounts",
       "select=id,account_type,name,bio,avatar_url,cover_url,sub_type,opening_hours,slug,updated_at,created_at&account_type=eq.organisation",
@@ -173,6 +178,15 @@ export async function buildSpecs(
     for (const row of orgRows) {
       const spec = orgToSpec(row, deps.nodeId);
       if (spec) specs.push(spec);
+    }
+  }
+  if (deps.datasets.includes("orgtools")) {
+    // Isolated: these tables are newer than the rest, and a failed fetch here
+    // must not stop the other datasets from publishing.
+    try {
+      specs.push(...(await buildOrgToolSpecs(deps, orgRows)));
+    } catch (error) {
+      deps.log?.(`orgtools load failed, skipping this pass: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   if (wantsEvents) {
@@ -392,6 +406,71 @@ function sumDecimals(values: unknown[]): string {
  * dataset: addressable events replace themselves, unchanged rows re-sign to
  * the same id.
  */
+/** OSP-17: membership offers, campaigns and sponsor lists of organisations. */
+async function buildOrgToolSpecs(
+  deps: Pick<PublisherDeps, "fetchRows" | "nodeId" | "publicBase"> & { nodeSecret?: string },
+  orgRows: Record<string, unknown>[],
+): Promise<PublishSpec[]> {
+  const specs: PublishSpec[] = [];
+  const base = deps.publicBase?.replace(/\/$/, "");
+  const orgIds = new Set(orgRows.map((r) => String(r.id)));
+  const orgs = new Map(
+    orgRows
+      .filter((r) => typeof r.name === "string" && r.name)
+      .map((r) => [String(r.id), { name: String(r.name), updatedAt: unixFromUpdatedAt(r) - MAPPER_VERSION }]),
+  );
+
+  const settings = await deps.fetchRows(
+    "org_membership_settings",
+    "select=account_id,enabled,require_approval,questions,dues_enabled,dues_amount_cents,dues_interval,updated_at",
+  );
+  // Only the columns the count needs: no wallet, no answers.
+  const stats = membershipStats(
+    await deps.fetchRows("org_memberships", "select=account_id,status,created_at,decided_at&limit=50000"),
+  );
+  for (const row of settings) {
+    const spec = membershipOfferToSpec(row, orgIds, stats.get(String(row.account_id)), deps.nodeId, base ? `${base}/api/org-members` : undefined);
+    if (spec) specs.push(spec);
+  }
+
+  const campaigns = await deps.fetchRows(
+    "org_campaigns",
+    "select=id,account_id,title,description,goal_cents,ends_on,status,media,updated_at,closed_at",
+  );
+  // Only the columns the totals need: no name, no message, no wallet.
+  const totals = campaignTotals(
+    await deps.fetchRows("org_campaign_supports", "select=campaign_id,amount_cents,status,livemode,paid_at&status=eq.paid&limit=50000"),
+  );
+  for (const row of campaigns) {
+    const spec = campaignToSpec(row, orgIds, totals.get(String(row.id)), deps.nodeId, base);
+    if (spec) specs.push(spec);
+  }
+
+  const sponsorRows = await deps.fetchRows(
+    "org_sponsors",
+    "select=account_id,sponsor_account_id,name,website_url,perk,position,created_at",
+  );
+  const byOrg = new Map<string, Record<string, unknown>[]>();
+  for (const row of sponsorRows) {
+    const org = String(row.account_id ?? "");
+    byOrg.set(org, [...(byOrg.get(org) ?? []), row]);
+  }
+  // An org that published a list before and has no sponsor left gets an empty one.
+  const published = await deps.fetchRows("nostr_publications", `select=source_id&source_type=eq.${SPONSORS_LEDGER_SOURCE}`);
+  for (const row of published) {
+    const org = String(row.source_id ?? "");
+    if (!byOrg.has(org)) byOrg.set(org, []);
+  }
+  const secret = deps.nodeSecret;
+  const pubkeyOf = (uuid: string): string | null =>
+    secret ? deriveOrgIdentity(secret, deps.nodeId, `org-${uuid}`).publicKey : null;
+  for (const [org, rows] of byOrg) {
+    const spec = sponsorsToSpec(org, rows, orgs, deps.nodeId, pubkeyOf);
+    if (spec) specs.push(spec);
+  }
+  return specs;
+}
+
 async function loadVorhaben(fetchRows: PublisherDeps["fetchRows"], townPubkey: string): Promise<VorhabenState> {
   const state: VorhabenState = { townPubkey, specs: [], taskIds: new Map(), headFreshness: new Map() };
   const proposals = await fetchRows(
