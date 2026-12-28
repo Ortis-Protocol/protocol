@@ -194,13 +194,16 @@ describe("NIP-09 deletion requests", () => {
     const { d, calls } = sqlDeps([del]);
     await ingestSource(SOURCE, d);
 
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 4);
     assert.match(calls[0].sql, /INSERT INTO nostr_deletions/);
     assert.deepEqual(calls[0].values, [del.pubkey, target.id, del.created_at]);
     assert.match(calls[1].sql, /DELETE FROM nostr_events WHERE id = \$1 AND pubkey = \$2/);
     assert.deepEqual(calls[1].values, [target.id, del.pubkey]);
+    // OSP-16: the same id, if an app key wrote it on this author's behalf.
+    assert.match(calls[2].sql, /DELETE FROM nostr_events WHERE id = \$1 AND tags @> \$2::jsonb/);
+    assert.deepEqual(calls[2].values, [target.id, JSON.stringify([["onbehalf", del.pubkey]])]);
     // The request is part of the record.
-    assert.match(calls[2].sql, /INSERT INTO nostr_events/);
+    assert.match(calls[3].sql, /INSERT INTO nostr_events/);
   });
 
   it("address-form deletion covers versions up to the request, author-only", async () => {

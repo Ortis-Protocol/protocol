@@ -898,6 +898,11 @@ export function renderComposeYml(m: NetizenManifest): string {
       CITIZEN_NFT_ADDRESS: "${m.contracts!.citizenNft}"
       ALLOWLIST_PATH: "/etc/strfry/members.txt"
       CITIZENS_PATH: "/etc/strfry/citizens.txt"
+      # Delegated app keys (OSP-16): grants are read from the relay itself and
+      # checked here; the write policy only reads the resulting list.
+      RELAY_WS: "ws://strfry:7777"
+      APPKEYS_PATH: "/etc/strfry/appkeys.txt"
+      RESERVED_KINDS: "${NOSTR_AUTHORITY_KINDS.join(",")}"
       SYNC_INTERVAL_SECONDS: "300"
       # This node's own agents. Their key is NIP-06 derived from an agent smart
       # account holding no CitizenNFT, so without this the syncer would erase
@@ -1560,7 +1565,10 @@ ${vols.map((v) => `  ${v}`).join("\n")}
 }
 
 /** Kind rules for the members-only relay (constraints: Nostr sovereignty stages 1+2). */
-export const NOSTR_MEMBER_KINDS = [0, 1, 5, 6, 7, 11, 62, 16, 1111, 1059, 2101, 24133, 30078, 31922, 31923, 30023, 30402];
+/** 32120 = OSP-16 app key grant: a member permits an app key to write for them. */
+export const NOSTR_MEMBER_KINDS = [0, 1, 5, 6, 7, 11, 62, 16, 1111, 1059, 2101, 24133, 30078, 31922, 31923, 30023, 30402, 32120];
+/** OSP-16 §6.1 rule 4: how far a delegated event's created_at may be from the relay's clock. */
+export const NOSTR_DELEGATED_MAX_SKEW_SECONDS = 600;
 /** Kinds only the node's own identities (publisher keys + declared agents) may sign. */
 export const NOSTR_AUTHORITY_KINDS = [2100, 32100, 32101, 32102, 32103, 32104, 32105, 32106, 32107, 32108, 32110, 32111];
 /** Kinds that additionally need the author on the citizens list (CitizenNFT holders). */
@@ -1592,6 +1600,11 @@ export function renderNostrPolicyAwk(m: NetizenManifest): string {
 #  - authority kinds: only the node's own identities (publisher keys, agents)
 #  - everyone else must be on the members list and use an allowed kind;
 #    citizen-only kinds also need the citizens list
+#  - an app key (OSP-16) may write for a member who granted it: the event names
+#    the member in an onbehalf tag, the pair is on the app keys list, the grant
+#    is running, the kind is one it lists (or a deletion), and created_at is
+#    within ${NOSTR_DELEGATED_MAX_SKEW_SECONDS} s of now. Citizen-only kinds and the rate limit then
+#    follow the MEMBER, not the app key
 #  - token bucket per pubkey: burst ${NOSTR_RATE_BURST}, ${NOSTR_RATE_PER_HOUR}/hour (authorities and
 #    deletion / vanish kinds ${NOSTR_RATE_EXEMPT_KINDS.join(", ")} exempt)
 # Lists are re-read when receivedAt is >= 60 s past the last load.
@@ -1604,7 +1617,24 @@ function loadlist(path, arr,    l) {
   }
   close(path)
 }
+# App keys: "<app key> <member> <from> <end> <kinds,csv>", written by relay-sync,
+# which did the signature and validity checks. Keyed by app key AND member, so
+# a second member naming the same key cannot borrow the first one's grant.
+function loadappkeys(    l, f, n, k) {
+  split("", appFrom); split("", appEnd); split("", appKinds)
+  while ((getline l < APPKEYS) > 0) {
+    if (l == "" || substr(l, 1, 1) == "#") continue
+    n = split(l, f, " ")
+    if (n != 5) continue
+    k = tolower(f[1]) SUBSEP tolower(f[2])
+    appFrom[k] = f[3] + 0
+    appEnd[k] = f[4] + 0
+    appKinds[k] = "," f[5] ","
+  }
+  close(APPKEYS)
+}
 function loadall(    n, i, ks) {
+  loadappkeys()
   loadlist(MEMBERS, members)
   loadlist(CITIZENS, citizens)
   loadlist(AUTHORITIES, authorities)
@@ -1631,6 +1661,8 @@ BEGIN {
   if (MEMBERS == "") MEMBERS = "/etc/strfry/members.txt"
   if (CITIZENS == "") CITIZENS = "/etc/strfry/citizens.txt"
   if (AUTHORITIES == "") AUTHORITIES = "/etc/strfry/publisher-keys.txt"
+  if (APPKEYS == "") APPKEYS = "/etc/strfry/appkeys.txt"
+  SKEW = ${NOSTR_DELEGATED_MAX_SKEW_SECONDS}
   if (AGENTS == "") AGENTS = "${agentKeys}"
   setof("${NOSTR_MEMBER_KINDS.join(" ")}", memberKinds)
   setof("${NOSTR_AUTHORITY_KINDS.join(" ")}", authorityKinds)
@@ -1679,18 +1711,39 @@ BEGIN {
   }
   # The node's own identities sign the public record; no kind or rate limits.
   if (isAuth) { reply(id, "accept", ""); next }
-  if (pk == "" || !(pk in members)) { reply(id, "reject", "blocked: only ${name} members may publish to this relay"); next }
+  # rk = whose rights and rate limit this event uses: the signer, or for a
+  # delegated event the member it was written for.
+  rk = pk
+  if (pk == "" || !(pk in members)) {
+    # Not a member key. The one way in is OSP-16: exactly one onbehalf tag
+    # naming a member who granted THIS key. Tag values are JSON strings, so a
+    # quote inside one is escaped and cannot fake the pattern.
+    m = ""
+    tmp = line
+    if (pk != "" && gsub(/[[]"onbehalf",/, "", tmp) == 1 && match(line, /[[]"onbehalf","[0-9a-f]{64}"[]]/))
+      m = substr(line, RSTART + 13, 64)
+    ak = pk SUBSEP m
+    if (m == "" || !(ak in appFrom) || !(m in members)) { reply(id, "reject", "blocked: only ${name} members may publish to this relay"); next }
+    if (now < appFrom[ak] || now >= appEnd[ak]) { reply(id, "reject", "blocked: this app's permission has ended"); next }
+    ca = -1
+    if (match(line, /"created_at":[0-9]+/)) ca = substr(line, RSTART + 13, RLENGTH - 13) + 0
+    # Without this a stopped or stolen key could back-date an event into the
+    # time its grant was still running.
+    if (ca < now - SKEW || ca > now + SKEW || ca < appFrom[ak] || ca >= appEnd[ak]) { reply(id, "reject", "blocked: event time too far from now"); next }
+    if (kind != 5 && index(appKinds[ak], "," kind ",") == 0) { reply(id, "reject", "blocked: kind not permitted for this app"); next }
+    rk = m
+  }
   if (!(kind in memberKinds)) { reply(id, "reject", "blocked: kind not accepted here"); next }
-  if ((kind in citizenKinds) && !(pk in citizens)) { reply(id, "reject", "blocked: citizens only"); next }
+  if ((kind in citizenKinds) && !(rk in citizens)) { reply(id, "reject", "blocked: citizens only"); next }
 
   if (kind in rateExemptKinds) { reply(id, "accept", ""); next }
-  if (pk in last) {
-    tk = tokens[pk] + (now - last[pk]) * RATE
+  if (rk in last) {
+    tk = tokens[rk] + (now - last[rk]) * RATE
     if (tk > BURST) tk = BURST
   } else tk = BURST
-  last[pk] = now
-  if (tk < 1) { tokens[pk] = tk; reply(id, "reject", "rate-limited: slow down"); next }
-  tokens[pk] = tk - 1
+  last[rk] = now
+  if (tk < 1) { tokens[rk] = tk; reply(id, "reject", "rate-limited: slow down"); next }
+  tokens[rk] = tk - 1
   reply(id, "accept", "")
 }
 `;
@@ -1699,7 +1752,8 @@ BEGIN {
 export function renderNostrPolicyWrapper(): string {
   return `#!/bin/sh
 exec awk -v MEMBERS=/etc/strfry/members.txt -v CITIZENS=/etc/strfry/citizens.txt \\
-  -v AUTHORITIES=/etc/strfry/publisher-keys.txt -f /etc/strfry/policy.awk
+  -v AUTHORITIES=/etc/strfry/publisher-keys.txt -v APPKEYS=/etc/strfry/appkeys.txt \\
+  -f /etc/strfry/policy.awk
 `;
 }
 

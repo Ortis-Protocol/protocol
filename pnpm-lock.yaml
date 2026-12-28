@@ -108,7 +108,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^4.1.8
-        version: 4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
+        version: 4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16))
 
   packages/credential-registry:
     dependencies:
@@ -188,6 +188,9 @@ importers:
         specifier: ^8.13.1
         version: 8.23.1
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.6.4
+        version: 0.6.4
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.8
@@ -463,6 +466,9 @@ packages:
   '@csstools/css-tokenizer@3.0.4':
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
+
+  '@electric-sql/pglite@0.6.4':
+    resolution: {integrity: sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==}
 
   '@esbuild/aix-ppc64@0.27.7':
     resolution: {integrity: sha512-EKX3Qwmhz1eMdEJokhALr0YiD0lhQNwDqkPYyPhiSwKrh7/4KRjQc04sZ8db+5DVVnZ1LmbNDI1uAMPEUBnQPg==}
@@ -2034,6 +2040,8 @@ snapshots:
 
   '@csstools/css-tokenizer@3.0.4': {}
 
+  '@electric-sql/pglite@0.6.4': {}
+
   '@esbuild/aix-ppc64@0.27.7':
     optional: true
 
@@ -2438,13 +2446,13 @@ snapshots:
       chai: 6.3.0
       tinyrainbow: 3.2.1
 
-  '@vitest/mocker@4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))':
+  '@vitest/mocker@4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
+      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -3179,7 +3187,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16):
+  vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -3188,15 +3196,15 @@ snapshots:
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 22.20.8
-      esbuild: 0.28.2
+      esbuild: 0.27.7
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
       tsx: 4.23.16
 
-  vitest@4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)):
+  vitest@4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
+      '@vitest/mocker': 4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -3213,7 +3221,7 @@ snapshots:
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.1
-      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
+      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 22.20.8

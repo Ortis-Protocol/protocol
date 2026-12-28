@@ -75,6 +75,7 @@ export function queryFromUrl(url: URL): EventQuery {
     q: p.get("q") ?? undefined,
     kinds: numbers(p.get("kinds")),
     authors: strings(p.get("authors")),
+    members: strings(p.get("member")),
     since: integer(p.get("since")),
     until: integer(p.get("until")),
     node: p.get("node") ?? undefined,
@@ -125,7 +126,7 @@ everything served here is verifiable, not just asserted.</p>
 <p>Endpoints:</p>
 <ul>
 <li><a href="/stats">/stats</a> — what this index holds, by node and kind</li>
-<li><a href="/events?limit=10">/events</a> — query by <code>kinds</code>, <code>authors</code>, <code>ids</code>, <code>since</code>, <code>until</code>, <code>node</code>, <code>q</code> (full-text), <code>limit</code></li>
+<li><a href="/events?limit=10">/events</a> — query by <code>kinds</code>, <code>authors</code>, <code>member</code> (signed by, or on behalf of), <code>ids</code>, <code>since</code>, <code>until</code>, <code>node</code>, <code>q</code> (full-text), <code>limit</code></li>
 <li><a href="/manifest">/manifest</a> — the node's public manifest: chain id, contract addresses, relays, peers</li>
 <li><code>/media/&lt;sha256&gt;</code> — content-addressed images (the hash in the URL is the integrity check)</li>
 <li><a href="/health">/health</a></li>

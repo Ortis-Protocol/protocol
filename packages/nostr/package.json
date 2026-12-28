@@ -1,6 +1,6 @@
 {
   "name": "@ortis-protocol/nostr",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Netizen Nostr primitives — wallet-derived identity, NIP-01 events, wallet↔npub binding proofs, minimal relay client.",
   "type": "module",
   "main": "src/index.ts",

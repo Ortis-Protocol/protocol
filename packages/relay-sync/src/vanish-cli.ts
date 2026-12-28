@@ -32,9 +32,11 @@ import { RelayClient } from "@ortis-protocol/nostr";
 import {
   KIND_DELETE,
   KIND_VANISH,
+  delegatedIds,
+  deletableIds,
   encodeWork,
   isHex64,
-  ownedDeletionIds,
+  removedAppKeys,
   parseVanishRequest,
   referencedIds,
   type NostrEvent,
@@ -95,8 +97,17 @@ async function scanStore(
     const work: VanishWork[] = [];
     const seen: string[] = [];
 
-    const kinds = store === "mirror" ? [KIND_VANISH, KIND_DELETE] : [KIND_VANISH];
-    const events = (await client.query([{ kinds }])) as NostrEvent[];
+    // Kind 5 is read on BOTH stores since OSP-16: strfry applies NIP-09 for an
+    // author's own events, but a member deleting what an app key wrote for
+    // them, or removing a grant, is a rule strfry does not know.
+    const events = (await client.query([{ kinds: [KIND_VANISH, KIND_DELETE] }])) as NostrEvent[];
+    const stores: Array<"auth" | "mirror"> = hasMirror ? ["auth", "mirror"] : ["auth"];
+    /** Everything these app keys wrote on behalf of `member`, as ids. */
+    const delegatedBy = async (appKeys: string[], member: string, until?: number): Promise<string[]> => {
+      if (!appKeys.length) return [];
+      const written = (await client.query([{ authors: appKeys, limit: 5000 }])) as NostrEvent[];
+      return delegatedIds(written, member, until);
+    };
 
     for (const evt of events) {
       if (!isHex64(evt.id) || processed.has(evt.id)) continue;
@@ -104,6 +115,13 @@ async function scanStore(
       if (evt.kind === KIND_VANISH) {
         const req = parseVanishRequest(evt, PUBLIC_RELAY_URLS.concat(url));
         if (req) {
+          // OSP-16 §5: a vanish covers what the member's app keys wrote too.
+          // Resolved BEFORE the author purge runs — it deletes the grants that
+          // name those keys.
+          const grants = (await client.query([{ kinds: [32120], authors: [req.pubkey] }])) as NostrEvent[];
+          const appKeys = grants.map((g) => g.tags?.find((t) => t[0] === "d")?.[1]).filter(isHex64);
+          const ids = await delegatedBy([...new Set(appKeys)], req.pubkey, req.until);
+          if (ids.length) for (const s of stores) work.push({ op: "ids", store: s, ids });
           work.push(...authorWork(req.pubkey, req.until, hasMirror));
           log(`vanish request ${evt.id.slice(0, 8)}… on ${store}: purge author ${req.pubkey.slice(0, 8)}… until ${req.until}`);
         }
@@ -115,17 +133,25 @@ async function scanStore(
 
       // kind 5 on the mirror: verify ownership against the referenced events
       // before anything may be deleted (NIP-09: only your own events).
+      // OSP-16 §4 "remove": the grant is deleted, so everything its app key
+      // wrote for this member goes, on every store.
+      const removed = removedAppKeys(evt);
+      if (removed.length) {
+        const ids = await delegatedBy(removed, evt.pubkey);
+        if (ids.length) for (const s of stores) work.push({ op: "ids", store: s, ids });
+        log(`app key removal ${evt.id.slice(0, 8)}… on ${store}: ${removed.length} key(s), ${ids.length} event(s)`);
+      }
+
       const candidates = referencedIds(evt);
       if (!candidates.length) {
         seen.push(evt.id);
         continue;
       }
       const fetched = (await client.query([{ ids: candidates }])) as NostrEvent[];
-      const authorById = new Map(fetched.map((e) => [e.id, e.pubkey]));
-      const ids = ownedDeletionIds(evt, authorById);
+      const ids = deletableIds(evt, fetched);
       if (ids.length) {
         work.push({ op: "ids", store, ids });
-        log(`deletion request ${evt.id.slice(0, 8)}… on ${store}: ${ids.length} owned event(s)`);
+        log(`deletion request ${evt.id.slice(0, 8)}… on ${store}: ${ids.length} deletable event(s)`);
       }
       seen.push(evt.id);
     }

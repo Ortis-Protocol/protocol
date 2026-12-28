@@ -23,6 +23,8 @@ export interface RecordEvent {
 export interface EventFilters {
   kinds?: number[];
   authors?: string[];
+  /** OSP-16: signed by one of these keys, or written on their behalf by an app key. */
+  member?: string[];
   ids?: string[];
   e?: string[];
   p?: string[];
@@ -68,6 +70,7 @@ export class RecordClient {
     };
     list("kinds", filters.kinds);
     list("authors", filters.authors);
+    list("member", filters.member);
     list("ids", filters.ids);
     list("e", filters.e);
     list("p", filters.p);

@@ -30,6 +30,9 @@ export const RSYNC_DELETE_EXCLUDES = [
   // own signing keys: both are written on the box, and the write policy reads
   // them — wiping either blocks citizen-only kinds / the community record.
   "--exclude=strfry-policy/citizens.txt",
+  // And the app keys list (OSP-16, relay-sync APPKEYS_PATH): wiping it cuts
+  // off every app a member has permitted until the next sync pass.
+  "--exclude=strfry-policy/appkeys.txt",
   "--exclude=strfry-policy/publisher-keys.txt",
   // The monetization opt-out list is also GENERATED / box-edited STATE — an
   // author's consent to be excluded from paid access, set via the admin

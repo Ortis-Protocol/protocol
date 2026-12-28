@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { readFile } from "node:fs/promises";
+import { RelayClient } from "@ortis-protocol/nostr";
+import { parseAllowList } from "./allowlist.js";
+import { syncAppKeys } from "./appkeys.js";
 import { createGnosisVerifier } from "./chain.js";
 import { createSupabaseRegistry } from "./registry.js";
 import { assertDistinctPaths, syncAllowList } from "./sync.js";
@@ -55,6 +59,39 @@ async function main(): Promise<void> {
   // wait for a container restart to publish.
   const extraKeysFile = process.env.EXTRA_KEYS_FILE ?? "";
 
+  // Delegated app keys (OSP-16). Off unless RELAY_WS is set: the pass reads
+  // the grants from the relay itself. Runs after the member list is written,
+  // because a grant only counts while its member is on that list.
+  const relayWs = process.env.RELAY_WS ?? "";
+  const appKeysPath = process.env.APPKEYS_PATH ?? "/etc/strfry/appkeys.txt";
+  const reservedKinds = (process.env.RESERVED_KINDS ?? "")
+    .split(",")
+    .map((k) => Number(k.trim()))
+    .filter((k) => Number.isInteger(k) && k > 0);
+  const runAppKeyPass = async (startedAt: string): Promise<void> => {
+    if (!relayWs) return;
+    const client = new RelayClient(relayWs, { timeoutMs: 15_000 });
+    try {
+      const members = new Set(parseAllowList(await readFile(allowListPath, "utf8")));
+      const result = await syncAppKeys({
+        query: (filters) => client.query(filters as never),
+        members,
+        appKeysPath,
+        reservedKinds,
+        log: (message) => console.log(`[${startedAt}] ${message}`),
+      });
+      if (result.changed) console.log(`[${startedAt}] wrote ${result.listed} app key(s) to ${appKeysPath}`);
+    } catch (error) {
+      // Fail closed like the member list: leave the file as it was.
+      console.error(
+        `[${startedAt}] app key pass FAILED — list left unchanged:`,
+        error instanceof Error ? error.message : error,
+      );
+    } finally {
+      client.close();
+    }
+  };
+
   const runPass = async (): Promise<void> => {
     const startedAt = new Date().toISOString();
     let extraKeys: string[] = [];
@@ -81,6 +118,7 @@ async function main(): Promise<void> {
       if (summary.changed) {
         console.log(`[${startedAt}] wrote ${summary.allowed} member(s) to ${allowListPath}, ${summary.citizens} citizen(s) to ${citizensPath}`);
       }
+      await runAppKeyPass(startedAt);
     } catch (error) {
       // Fail closed: log loudly, leave the allow-list untouched, try again next tick.
       console.error(

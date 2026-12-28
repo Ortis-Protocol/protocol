@@ -93,3 +93,30 @@ export {
   buildPrivateListEvent,
   readPrivateItems,
 } from "./social";
+
+export {
+  DELEGATED_MAX_SKEW_SECONDS,
+  KIND_APP_KEY_GRANT,
+  ON_BEHALF_TAG,
+  appKeyGrantAddress,
+  authorOf,
+  buildAppKeyGrantEvent,
+  buildAppKeyGrantRemovalEvent,
+  buildDelegatedEvent,
+  checkDelegatedEvent,
+  delegationOf,
+  grantEnd,
+  isGrantActive,
+  isGrantableKind,
+  parseAppKeyGrant,
+  unsignedAppKeyGrant,
+} from "./appkeys";
+export type {
+  AppKeyGrant,
+  AppKeyGrantInput,
+  DelegatedFailure,
+  DelegatedResult,
+  Delegation,
+  GrantFailure,
+  GrantResult,
+} from "./appkeys";

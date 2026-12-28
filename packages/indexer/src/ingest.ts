@@ -1,4 +1,23 @@
-import { RelayClient, verifyEvent, type NostrEvent } from "@ortis-protocol/nostr";
+import {
+  KIND_APP_KEY_GRANT,
+  RelayClient,
+  checkDelegatedEvent,
+  delegationOf,
+  grantEnd,
+  parseAppKeyGrant,
+  verifyEvent,
+  type NostrEvent,
+} from "@ortis-protocol/nostr";
+import {
+  DELETE_ALL_DELEGATED_SQL,
+  DELETE_DELEGATED_BY_ID_SQL,
+  GRANT_REMOVED_SQL,
+  GRANT_ROW_SQL,
+  MEMBER_DELETED_SQL,
+  PRUNE_DELEGATED_SQL,
+  onBehalfContainment,
+  rowToEvent,
+} from "./appkeys.js";
 import {
   DELETE_EVENT_BY_ADDR_SQL,
   DELETE_EVENT_BY_ID_SQL,
@@ -33,6 +52,12 @@ export interface Source {
 export interface IngestDeps {
   /** Bound parameters, never interpolation. */
   insert: (sql: string, values: unknown[]) => Promise<void>;
+  /**
+   * Read rows back. Needed to check a delegated event against its grant
+   * (OSP-16). Without it the index cannot tell a permitted event from a forged
+   * claim, so every delegated event is rejected — fail closed.
+   */
+  query?: (sql: string, values: unknown[]) => Promise<Record<string, unknown>[]>;
   /** Newest `created_at` already indexed for this source, so a pass resumes. */
   watermark: (nodeId: string, relay: string, kind: number) => Promise<number | null>;
   log?: (message: string) => void;
@@ -94,6 +119,10 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
     }
     filters.push(filter);
   }
+  // A delegated event is only as good as its grant (OSP-16), so the grants are
+  // always read, whether or not the manifest lists their kind. Replaceable,
+  // so no watermark: see above.
+  if (!source.kinds.includes(KIND_APP_KEY_GRANT)) filters.push({ kinds: [KIND_APP_KEY_GRANT], limit: 500 });
 
   let events: NostrEvent[] = [];
   try {
@@ -102,6 +131,17 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
     client.close();
   }
 
+  // Grants first: an event and the grant that permits it can arrive in the
+  // same pass, and the event is checked against what is already stored.
+  events = [
+    ...events.filter((e) => e.kind === KIND_APP_KEY_GRANT),
+    ...events.filter((e) => e.kind !== KIND_APP_KEY_GRANT),
+  ];
+
+  /** Has the member removed this app key's grant? Then nothing of the key counts, ever again. */
+  const grantRemoved = async (member: string, appKey: string): Promise<boolean> =>
+    (await deps.query!(GRANT_REMOVED_SQL, [member, appKey])).length > 0;
+
   let stored = 0;
   let rejected = 0;
   for (const event of events) {
@@ -109,6 +149,39 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
       rejected += 1;
       continue;
     }
+
+    const delegation = delegationOf(event);
+    if (delegation.type === "malformed") {
+      rejected += 1;
+      continue;
+    }
+    if (delegation.type === "delegated") {
+      // OSP-16 §3.1. The claim "I speak for M" is worth nothing until M's own
+      // grant for this key says so, covers the kind and covers the moment.
+      if (!deps.query) {
+        rejected += 1;
+        continue;
+      }
+      const member = delegation.member;
+      const appKey = event.pubkey.toLowerCase();
+      const [grantRow] = (await grantRemoved(member, appKey)) ? [] : await deps.query(GRANT_ROW_SQL, [member, appKey]);
+      const check = checkDelegatedEvent(event, grantRow ? rowToEvent(grantRow) : null);
+      // The member may have deleted this very event (§5); it must not come back.
+      const deletedByMember = check.valid && (await deps.query(MEMBER_DELETED_SQL, [member, event.id])).length > 0;
+      if (!check.valid || deletedByMember) {
+        rejected += 1;
+        continue;
+      }
+    }
+
+    if (event.kind === KIND_APP_KEY_GRANT) {
+      const parsed = parseAppKeyGrant(event);
+      if (!parsed.valid || (deps.query && (await grantRemoved(parsed.grant.member, parsed.grant.appKey)))) {
+        rejected += 1;
+        continue;
+      }
+    }
+
     if (event.kind === 5) {
       // NIP-09: record the hide state first (it must outlive the rows), then
       // drop what it covers, then store the request itself as part of the
@@ -118,10 +191,20 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
       for (const id of targets.ids) {
         await deps.insert(INSERT_DELETION_ID_SQL, [pubkey, id, event.created_at]);
         await deps.insert(DELETE_EVENT_BY_ID_SQL, [id, pubkey]);
+        // OSP-16 §5: a member may delete what an app key wrote on their behalf.
+        // The onbehalf match is the authorisation, as the pubkey match is above.
+        if (delegation.type === "none") {
+          await deps.insert(DELETE_DELEGATED_BY_ID_SQL, [id, onBehalfContainment(pubkey)]);
+        }
       }
       for (const addr of targets.addresses) {
         await deps.insert(INSERT_DELETION_ADDR_SQL, [pubkey, addr.kind, addr.d, event.created_at]);
         await deps.insert(DELETE_EVENT_BY_ADDR_SQL, [pubkey, addr.kind, addr.d, event.created_at]);
+        // OSP-16 §4 "remove": deleting the grant deletes everything the app key
+        // wrote for this member, whenever it was written.
+        if (addr.kind === KIND_APP_KEY_GRANT && delegation.type === "none") {
+          await deps.insert(DELETE_ALL_DELEGATED_SQL, [addr.d.toLowerCase(), onBehalfContainment(pubkey)]);
+        }
       }
       await deps.insert(INSERT_SQL, toRow(event, source.nodeId, source.relay));
       stored += 1;
@@ -140,6 +223,23 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
         event.id,
       ]);
       await deps.insert(INSERT_IF_NEWEST_SQL, toRow(event, source.nodeId, source.relay));
+      if (event.kind === KIND_APP_KEY_GRANT && deps.query) {
+        // A new version of a grant applies to every event of the app key, old
+        // and new. Prune against the version that is NOW current, which is not
+        // necessarily this one: an older version can arrive late.
+        const member = event.pubkey.toLowerCase();
+        const [row] = await deps.query(GRANT_ROW_SQL, [member, dTag]);
+        const current = row ? parseAppKeyGrant(rowToEvent(row)) : null;
+        if (current?.valid) {
+          await deps.insert(PRUNE_DELEGATED_SQL, [
+            current.grant.appKey,
+            onBehalfContainment(member),
+            current.grant.from,
+            grantEnd(current.grant),
+            current.grant.kinds,
+          ]);
+        }
+      }
     } else {
       await deps.insert(INSERT_SQL, toRow(event, source.nodeId, source.relay));
     }
@@ -148,7 +248,7 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
 
   log(
     `${source.nodeId} <- ${source.relay}: ${events.length} fetched, ${stored} stored` +
-      (rejected ? `, ${rejected} REJECTED (bad signature)` : ""),
+      (rejected ? `, ${rejected} REJECTED (bad signature or no valid grant)` : ""),
   );
   return { source: source.relay, fetched: events.length, stored, rejected };
 }

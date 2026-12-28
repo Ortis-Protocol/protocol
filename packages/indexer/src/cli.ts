@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import pg from "pg";
-import { RelayClient, verifyEvent, type NostrEvent } from "@ortis-protocol/nostr";
+import { RelayClient, delegationOf, verifyEvent, type NostrEvent } from "@ortis-protocol/nostr";
 import { createApi } from "./api.js";
 import { ingestAll, type Source } from "./ingest.js";
 import { SCHEMA_SQL } from "./schema.js";
@@ -55,6 +55,7 @@ async function main(): Promise<void> {
         insert: async (sql, values) => {
           await pool.query(sql, values);
         },
+        query,
         // Resume from what is already indexed for this exact source, so a restart
         // costs one small overlap rather than a full re-read.
         // Per (source, kind): a shared watermark would let the newest feed post
@@ -91,7 +92,9 @@ async function main(): Promise<void> {
       const client = new RelayClient(s.relay, { timeoutMs: 6000 });
       try {
         for (const e of (await client.query([{ ids }])) as NostrEvent[]) {
-          if (!verifyEvent(e) || out.has(e.id)) continue;
+          // A delegated event (OSP-16) is only valid with its grant, which this
+          // shortcut does not check. It becomes visible once ingest has checked it.
+          if (!verifyEvent(e) || out.has(e.id) || delegationOf(e).type !== "none") continue;
           out.set(e.id, {
             id: e.id, pubkey: e.pubkey, kind: e.kind, created_at: e.created_at,
             content: e.content, tags: e.tags, sig: e.sig,

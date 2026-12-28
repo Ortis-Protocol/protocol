@@ -19,6 +19,11 @@ export interface EventQuery {
   q?: string;
   kinds?: number[];
   authors?: string[];
+  /**
+   * OSP-16: events signed by one of these keys OR written on their behalf by
+   * an app key. `authors` stays the signing key only.
+   */
+  members?: string[];
   /** Unix seconds, inclusive. */
   since?: number;
   until?: number;
@@ -58,6 +63,14 @@ export function buildEventQuery(query: EventQuery): BuiltQuery {
   if (query.kinds?.length) where.push(`kind = ANY(${bind(query.kinds)}::int[])`);
   if (query.authors?.length) {
     where.push(`pubkey = ANY(${bind(query.authors.map((a) => a.toLowerCase()))}::text[])`);
+  }
+  if (query.members?.length) {
+    const members = query.members.map((m) => m.toLowerCase());
+    // Matching the tag alone is enough: ingest only stores delegated events
+    // whose grant checks out, and prunes them when the grant changes.
+    where.push(
+      `(pubkey = ANY(${bind(members)}::text[]) OR tags @> ANY(${bind(members.map((m) => `[${JSON.stringify(["onbehalf", m])}]`))}::jsonb[]))`,
+    );
   }
 
   const tagContain = (name: string, vals: string[]) =>

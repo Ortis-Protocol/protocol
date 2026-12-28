@@ -29,3 +29,6 @@ export type {
   SyncSummary,
   VerificationOutcome,
 } from "./types.js";
+
+export { grantRemovals, parseAppKeys, renderAppKeys, resolveAppKeys, syncAppKeys, writeAppKeys } from "./appkeys.js";
+export type { AppKeyEntry, AppKeyResolution } from "./appkeys.js";

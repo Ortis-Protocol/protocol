@@ -98,6 +98,51 @@ export function ownedDeletionIds(
   return referencedIds(kind5).filter((id) => authorById.get(id) === kind5.pubkey);
 }
 
+/** The member an event claims to speak for (OSP-16 `onbehalf` tag), or null. */
+export function onBehalfOf(evt: NostrEvent): string | null {
+  const tags = (evt.tags ?? []).filter((t) => Array.isArray(t) && t[0] === "onbehalf");
+  return tags.length === 1 && isHex64(tags[0][1]) ? tags[0][1] : null;
+}
+
+/**
+ * OSP-16 §5: what a kind-5 may delete once app keys exist. Its author's own
+ * events (NIP-09), plus events an app key wrote ON THE AUTHOR'S BEHALF — the
+ * relay does not apply that second rule natively, because to strfry those
+ * events have a different author. A deletion signed by an app key itself only
+ * ever covers its own events.
+ */
+export function deletableIds(kind5: NostrEvent, fetched: readonly NostrEvent[]): string[] {
+  if (kind5.kind !== KIND_DELETE || !isHex64(kind5.pubkey)) return [];
+  const wanted = new Set(referencedIds(kind5));
+  const byDelegate = onBehalfOf(kind5) !== null;
+  return fetched
+    .filter((e) => wanted.has(e.id))
+    .filter((e) => e.pubkey === kind5.pubkey || (!byDelegate && onBehalfOf(e) === kind5.pubkey))
+    .map((e) => e.id);
+}
+
+/**
+ * OSP-16 §4 "remove": the app keys whose grant this kind-5 deletes. Only
+ * grants of the deletion's own author count — the address must name them.
+ */
+export function removedAppKeys(kind5: NostrEvent): string[] {
+  if (kind5.kind !== KIND_DELETE || !isHex64(kind5.pubkey) || onBehalfOf(kind5) !== null) return [];
+  const out: string[] = [];
+  for (const t of kind5.tags ?? []) {
+    if (!Array.isArray(t) || t[0] !== "a" || typeof t[1] !== "string") continue;
+    const parts = t[1].split(":");
+    if (parts.length === 3 && parts[0] === "32120" && parts[1] === kind5.pubkey && isHex64(parts[2])) out.push(parts[2]);
+  }
+  return [...new Set(out)];
+}
+
+/** Ids among `events` that were written on behalf of `member`, up to `until` when given. */
+export function delegatedIds(events: readonly NostrEvent[], member: string, until?: number): string[] {
+  return events
+    .filter((e) => isHex64(e.id) && onBehalfOf(e) === member && (until === undefined || e.created_at <= until))
+    .map((e) => e.id);
+}
+
 /** One queue line. Space-separated, fixed shape — the sh executor re-validates. */
 export function encodeWork(w: VanishWork): string {
   if (w.op === "author") {
