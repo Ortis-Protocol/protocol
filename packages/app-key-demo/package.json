@@ -1,0 +1,24 @@
+{
+  "name": "@ortis-protocol/app-key-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small web page that asks a member for a delegated app key (OSP-16) and posts with it. For testing a wallet app against the spec.",
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild src/main.ts --bundle --format=esm --target=es2022 --outfile=public/app.js --servedir=public --serve=0.0.0.0:8046",
+    "build": "esbuild src/main.ts --bundle --format=esm --target=es2022 --minify --outfile=public/app.js",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ortis-protocol/nostr": "workspace:*",
+    "qrcode-generator": "^1.4.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "esbuild": "^0.27.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  },
+  "license": "MIT"
+}

@@ -58,6 +58,28 @@ importers:
         specifier: ^5.6.3
         version: 5.9.3
 
+  packages/app-key-demo:
+    dependencies:
+      '@ortis-protocol/nostr':
+        specifier: workspace:*
+        version: link:../nostr
+      qrcode-generator:
+        specifier: ^1.4.4
+        version: 1.5.2
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.8
+      esbuild:
+        specifier: ^0.27.7
+        version: 0.27.7
+      tsx:
+        specifier: ^4.19.2
+        version: 4.23.16
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
   packages/cli:
     dependencies:
       '@ortis-protocol/protocol':
@@ -108,7 +130,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^4.1.8
-        version: 4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16))
+        version: 4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
 
   packages/credential-registry:
     dependencies:
@@ -1669,6 +1691,9 @@ packages:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
 
+  qrcode-generator@1.5.2:
+    resolution: {integrity: sha512-pItrW0Z9HnDBnFmgiNrY1uxRdri32Uh9EjNYLPVC2zZ3ZRIIEqBoDgm4DkvDwNNDHTK7FNkmr8zAa77BYc9xNw==}
+
   react-dom@19.2.4:
     resolution: {integrity: sha512-AXJdLo8kgMbimY95O2aKQqsz2iWi9jMgKJhRBAxECE4IFxfcazB2LmzloIoibJI3C12IlY20+KFaLv+71bUJeQ==}
     peerDependencies:
@@ -2446,13 +2471,13 @@ snapshots:
       chai: 6.3.0
       tinyrainbow: 3.2.1
 
-  '@vitest/mocker@4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16))':
+  '@vitest/mocker@4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16)
+      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -2976,6 +3001,8 @@ snapshots:
 
   punycode@2.3.1: {}
 
+  qrcode-generator@1.5.2: {}
+
   react-dom@19.2.4(react@19.2.4):
     dependencies:
       react: 19.2.4
@@ -3187,7 +3214,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16):
+  vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -3196,15 +3223,15 @@ snapshots:
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 22.20.8
-      esbuild: 0.27.7
+      esbuild: 0.28.2
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
       tsx: 4.23.16
 
-  vitest@4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16)):
+  vitest@4.1.12(@types/node@22.20.8)(jsdom@25.0.1)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16))
+      '@vitest/mocker': 4.1.12(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -3221,7 +3248,7 @@ snapshots:
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.1
-      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.27.7)(tsx@4.23.16)
+      vite: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 22.20.8

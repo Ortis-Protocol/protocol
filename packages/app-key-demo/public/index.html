@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App key demo</title>
+<style>
+  :root { color-scheme: light dark; --line: #d6d3d1; --soft: #78716c; --accent: #00498b; }
+  @media (prefers-color-scheme: dark) { :root { --line: #44403c; --soft: #a8a29e; --accent: #7fb2e5; } }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; padding: 24px 16px 64px; max-width: 520px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  .soft { color: var(--soft); font-size: 14px; }
+  section { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 16px; }
+  label { display: block; font-size: 14px; color: var(--soft); margin-top: 10px; }
+  input, textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; }
+  textarea { min-height: 88px; resize: vertical; }
+  button, a.button { display: inline-block; font: inherit; font-weight: 600; min-height: 44px; padding: 10px 18px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; text-decoration: none; margin: 12px 8px 0 0; }
+  button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary, a.button.primary { color: #0c0a09; } }
+  button:disabled { opacity: .5; cursor: default; }
+  #qr { width: 240px; max-width: 100%; margin: 12px 0 0; background: #fff; padding: 8px; border-radius: 10px; }
+  #qr svg { display: block; width: 100%; height: auto; }
+  #status { font-weight: 600; }
+  code { font-size: 13px; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <h1>App key demo</h1>
+  <p class="soft">A stand-in for any app built on the Ortis Protocol. It asks a member for a key of its own (OSP-16) and then posts with it.</p>
+
+  <section>
+    <h2>1. Ask for a key</h2>
+    <p class="soft">This app will ask to write posts (kind 1) in your name for 30 days.</p>
+    <label for="handshake">Relay for the handshake</label>
+    <input id="handshake" spellcheck="false" autocapitalize="none">
+    <button id="ask" class="primary">Ask for a key</button>
+    <button id="cancel" hidden>Cancel</button>
+    <div id="link" hidden>
+      <div id="qr"></div>
+      <a id="open" class="button primary">Open in Ortis</a>
+      <button id="copy">Copy link</button>
+    </div>
+    <p id="status" role="status" aria-live="polite" style="margin-top:12px"></p>
+  </section>
+
+  <section id="granted" hidden>
+    <h2>2. Post with the key</h2>
+    <p class="soft" id="grant-info"></p>
+    <label for="node">Relay of the node</label>
+    <input id="node" spellcheck="false" autocapitalize="none">
+    <label for="text">Post</label>
+    <textarea id="text"></textarea>
+    <p class="soft">This is a real, public post in the member's name on that node.</p>
+    <button id="post" class="primary">Post in the member's name</button>
+    <button id="forget">Forget this key</button>
+    <p id="post-status" role="status" aria-live="polite" style="margin-top:12px"></p>
+  </section>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
