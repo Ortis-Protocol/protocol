@@ -176,7 +176,7 @@ Posts you make with it are real and public.
 
 ## A complete example
 
-[Ortis Lite](https://ortis-lite.vercel.app) is a small client for the public record, in German ([source code](https://github.com/Ortis-Protocol/Roebel-App/tree/main/apps/lite)): static files, no backend, no API key. Reading works for everyone, without an account. It reads from the index, checks every signature in the browser, and writes with an app key. It carries its own copy of the app-key code; in a new app, use the library.
+[Ortis Lite](https://ortis-lite.vercel.app) is a small client for the public record, in German ([source code](https://github.com/Ortis-Protocol/Roebel-App/tree/main/apps/lite)): static files, no backend, no API key. Reading works for everyone, without an account. It reads from the index, checks every signature in the browser, and writes with an app key. It uses the two libraries from this guide.
 
 ## What does not work yet
 
