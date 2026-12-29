@@ -66,7 +66,7 @@ import { RelayClient, connectLink, getPublicKeyHex, randomHex, requestGrant } fr
 
 const appSecretKey = crypto.getRandomValues(new Uint8Array(32)); // a secret, see below
 const secret = randomHex(16);                                    // new for every attempt
-const handshakeRelay = "wss://nos.lol";                          // a public relay, see below
+const handshakeRelay = "wss://relay.primal.net";                 // a public relay, see below
 
 const link = connectLink({
   appKey: getPublicKeyHex(appSecretKey),
@@ -103,7 +103,9 @@ const again = Uint8Array.from(text.match(/../g) ?? [], (h) => parseInt(h, 16));
 
 Put it where you keep other secrets, never in your code. If you lose it, ask the member for a new grant.
 
-The other results are `declined`, `refused` (the member's app did not accept the request), `timeout`, `cancelled`, `bad-answer` and `relay-error`.
+The other results are `declined`, `refused` (the member's app did not accept the request), `timeout`, `cancelled`, `bad-answer` and `relay-error`. With `bad-answer`, `reason` says what was wrong: `kinds-missing` means the member allowed less than you asked for, `already-over` that the grant has ended.
+
+If you always get `timeout`, try another public relay. Some are overloaded and drop messages.
 
 **What you may ask for:** kinds below 10000, except profile (0), contacts (3) and account deletion (62), and except kinds the node reserves for itself. At most 366 days. Ask for as little as you need: the member sees the list before deciding.
 

@@ -22,7 +22,7 @@ Open `http://localhost:8046` on a laptop, or `http://<laptop address>:8046` on a
 ## Things to know
 
 - **The handshake relay is not the node's relay.** A node's relay takes events from members only, and the app key
-  is not a member, so the handshake runs over a public relay (default `wss://nos.lol`). The messages are sealed;
+  is not a member, so the handshake runs over a public relay (default `wss://relay.primal.net`). The messages are sealed;
   the relay sees that the two keys talk, not what they say.
 - **The page keeps the app key in `localStorage`.** "Forget this key" clears it in this browser only. The member
   ends or removes the key in their wallet app.

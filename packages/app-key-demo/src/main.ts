@@ -35,7 +35,7 @@ function load(): Stored {
     /* first visit */
   }
   // The app's own key. It is made here and never leaves this browser.
-  return { secretKey: randomHex(32), handshakeRelay: "wss://nos.lol", nodeRelay: "wss://relay.roebel.app" };
+  return { secretKey: randomHex(32), handshakeRelay: "wss://relay.primal.net", nodeRelay: "wss://relay.roebel.app" };
 }
 
 let state = load();
