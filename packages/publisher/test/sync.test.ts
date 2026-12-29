@@ -418,3 +418,24 @@ describe("forum dataset", () => {
     ]);
   });
 });
+
+describe("unclaimed organisations", () => {
+  it("publishes neither the profile nor anything else under an unclaimed organisation's key", async () => {
+    const unclaimed = "22222222-2222-2222-2222-222222222222";
+    const tables: Record<string, Record<string, unknown>[]> = {
+      accounts: [
+        { id: ORG_ID, account_type: "organisation", claim_status: "claimed", name: "Hafenverein", updated_at: "2026-07-28T12:00:00+00:00" },
+        { id: unclaimed, account_type: "organisation", claim_status: "unclaimed", name: "Found on a website", updated_at: "2026-07-28T12:00:00+00:00" },
+      ],
+      events: [
+        { id: "ev-u", account_id: unclaimed, title: "Lesung", date: "2026-08-14", time: "19:30:00", status: "approved", updated_at: "2026-07-30T10:00:00+00:00" },
+      ],
+    };
+    const specs = await buildSpecs({
+      datasets: ["orgs", "events"],
+      nodeId: "roebel",
+      fetchRows: async (table) => tables[table] ?? [],
+    });
+    assert.deepEqual(specs.map((s) => s.scope), [`org-${ORG_ID}`]);
+  });
+});

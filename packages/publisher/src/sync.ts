@@ -143,8 +143,11 @@ export async function buildSpecs(
   if (wantsOrgs || wantsEvents || deps.datasets.includes("menus") || deps.datasets.includes("forum") || deps.datasets.includes("orgtools")) {
     orgRows = await deps.fetchRows(
       "accounts",
-      "select=id,account_type,name,bio,avatar_url,cover_url,sub_type,opening_hours,slug,updated_at,created_at&account_type=eq.organisation",
+      "select=id,account_type,claim_status,name,bio,avatar_url,cover_url,sub_type,opening_hours,slug,updated_at,created_at&account_type=eq.organisation",
     );
+    // A profile the node created on its own and nobody has claimed is not the
+    // organisation's word (OSP-19 section 1): nothing publishes under its name.
+    orgRows = orgRows.filter((row) => row.claim_status !== "unclaimed");
   }
   const orgIds = new Set(orgRows.map((r) => String(r.id)));
 

@@ -215,6 +215,7 @@ export function movieToSpec(row: Row): PublishSpec | null {
  */
 export function orgToSpec(row: Row, nodeId: string): PublishSpec | null {
   if (str(row, "account_type") !== "organisation") return null;
+  if (str(row, "claim_status") === "unclaimed") return null;
   const id = str(row, "id");
   const name = str(row, "name");
   if (!id || !name) return null;
