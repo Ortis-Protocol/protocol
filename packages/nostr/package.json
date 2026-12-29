@@ -1,6 +1,6 @@
 {
   "name": "@ortis-protocol/nostr",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Keys, signed events and a small relay client for the Ortis Protocol: write for a member with an app key, check signatures.",
   "type": "module",
   "main": "src/index.ts",

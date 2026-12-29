@@ -23,6 +23,8 @@ const MEMBER = hex("a");
 const CITIZEN = hex("b");
 const AUTHORITY = hex("c");
 const STRANGER = hex("d");
+// OSP-20: a group's key. It receives sealed events and is not a member.
+const GROUP = hex("9");
 
 // OSP-16 app keys: APP writes for MEMBER (kinds 1, 7), APP_C for CITIZEN (kind 11),
 // APP_OLD had a grant that ended, APP_X was granted by someone who is not a member.
@@ -66,11 +68,13 @@ function run(lines: string[], agents = ""): { action: string; msg?: string }[] {
   writeFileSync(join(dir, "citizens.txt"), `${CITIZEN}\n`);
   writeFileSync(join(dir, "publisher-keys.txt"), `# publisher\n${AUTHORITY}\n`);
   writeFileSync(join(dir, "appkeys.txt"), APPKEYS_FILE);
+  writeFileSync(join(dir, "inboxes.txt"), `# group inboxes\n${GROUP}\n`);
   const args = [
     "-v", `APPKEYS=${join(dir, "appkeys.txt")}`,
     "-v", `MEMBERS=${join(dir, "members.txt")}`,
     "-v", `CITIZENS=${join(dir, "citizens.txt")}`,
     "-v", `AUTHORITIES=${join(dir, "publisher-keys.txt")}`,
+    "-v", `INBOXES=${join(dir, "inboxes.txt")}`,
   ];
   if (agents) args.push("-v", `AGENTS=${agents}`);
   args.push("-f", join(dir, "policy.awk"));
@@ -274,4 +278,89 @@ test("without an app keys file, members still write and app keys are refused", (
   assert.equal(r.status, 0, r.stderr);
   const out = r.stdout.trim().split("\n").map((l) => JSON.parse(l));
   assert.deepEqual(out.map((o) => o.action), ["accept", "reject"]);
+});
+
+// ── OSP-20 sealed events (kind 1059) ───────────────────────────────────────
+
+let throwaway = 0;
+/** A gift wrap signed by a key nobody has seen before, with the given p tags. */
+function wrap(readers: string[], opts: { receivedAt?: number; content?: string; pubkey?: string; extraTags?: string[][] } = {}): string {
+  const receivedAt = opts.receivedAt ?? NOW;
+  const id = (++seq).toString(16).padStart(64, "0");
+  const pubkey = opts.pubkey ?? (0x7000 + ++throwaway).toString(16).padStart(64, "0");
+  const tags = [...(opts.extraTags ?? []), ...readers.map((r) => ["p", r])];
+  // Dated in the past, as NIP-59 asks: the policy must not look at created_at here.
+  const event = { id, pubkey, created_at: receivedAt - 90_000, kind: 1059, tags, content: opts.content ?? "AgB4", sig: "e".repeat(128) };
+  return JSON.stringify({ type: "new", event, receivedAt, sourceType: "IP4", sourceInfo: "127.0.0.1" });
+}
+
+test("a sealed event from a throwaway key reaches a member", () => {
+  assert.equal(one(wrap([MEMBER])).action, "accept");
+});
+
+test("a sealed event reaches a listed group inbox", () => {
+  assert.equal(one(wrap([GROUP])).action, "accept");
+});
+
+test("a sealed event for somebody who is not a member is refused", () => {
+  const r = one(wrap([STRANGER]));
+  assert.equal(r.action, "reject");
+  assert.match(r.msg!, /^blocked: a sealed event must name one member/);
+});
+
+test("a sealed event needs exactly one reader", () => {
+  assert.equal(one(wrap([])).action, "reject");
+  assert.equal(one(wrap([MEMBER, CITIZEN])).action, "reject");
+});
+
+test("a p tag pattern inside another tag's value does not count as a reader", () => {
+  const r = one(wrap([], { extraTags: [["x", `["p","${MEMBER}"]`]] }));
+  assert.equal(r.action, "reject");
+});
+
+test("a throwaway key gets in with a sealed event only", () => {
+  const stranger = (0x8000).toString(16).padStart(64, "0");
+  const id = (++seq).toString(16).padStart(64, "0");
+  const post = JSON.stringify({ type: "new", event: { id, pubkey: stranger, created_at: NOW, kind: 1, tags: [["p", MEMBER]], content: "hi", sig: "e".repeat(128) }, receivedAt: NOW });
+  assert.equal(one(post).action, "reject");
+});
+
+test("a sealed event has its own, smaller size limit", () => {
+  assert.equal(one(wrap([MEMBER], { content: "A".repeat(30_000) })).action, "accept");
+  const r = one(wrap([MEMBER], { content: "A".repeat(33_000) }));
+  assert.equal(r.action, "reject");
+  assert.equal(r.msg, "blocked: sealed event too large");
+});
+
+test("the 31st sealed event for one reader waits; another reader is not affected", () => {
+  const out = run([...Array.from({ length: 31 }, () => wrap([MEMBER])), wrap([CITIZEN])]);
+  assert.ok(out.slice(0, 30).every((r) => r.action === "accept"));
+  assert.equal(out[30].action, "reject");
+  assert.match(out[30].msg!, /^rate-limited: /);
+  assert.equal(out[31].action, "accept");
+});
+
+test("a reader's sealed inbox refills at 60 an hour", () => {
+  const out = run([
+    ...Array.from({ length: 30 }, () => wrap([MEMBER])),
+    wrap([MEMBER], { receivedAt: NOW + 30 }),
+    wrap([MEMBER], { receivedAt: NOW + 61 }),
+  ]);
+  assert.equal(out[30].action, "reject");
+  assert.equal(out[31].action, "accept");
+});
+
+test("a full sealed inbox does not use up the member's own posting limit", () => {
+  const out = run([...Array.from({ length: 31 }, () => wrap([MEMBER])), line(MEMBER, 1)]);
+  assert.equal(out[31].action, "accept");
+});
+
+test("a member may still sign a sealed event with their own key", () => {
+  assert.equal(one(wrap([CITIZEN], { pubkey: MEMBER })).action, "accept");
+});
+
+test("the wrapper passes the inbox list; the bundle ships it and keeps it on deploy", () => {
+  assert.match(renderNostrPolicyWrapper(), /-v INBOXES=\/etc\/strfry\/inboxes\.txt/);
+  assert.ok(renderBundle(roebel).files["strfry-policy/inboxes.txt"]);
+  assert.ok(RSYNC_DELETE_EXCLUDES.includes("--exclude=strfry-policy/inboxes.txt"));
 });

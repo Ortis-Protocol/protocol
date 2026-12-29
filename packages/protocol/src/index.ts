@@ -3,6 +3,7 @@ export {
   EngineSchema,
   ClassificationSchema,
   LatencyClassSchema,
+  RESTRICTED_KINDS,
   parseManifest,
   safeParseManifest,
   type NetizenManifest,

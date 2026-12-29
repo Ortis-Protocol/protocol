@@ -25,6 +25,21 @@ const secretRef = z
     "must be a secret reference ($ENV_VAR or vault:path), not an inline value",
   );
 
+/**
+ * OSP-20 section 4: kinds whose content is encrypted for named readers (old
+ * direct messages, seals, chat rumors, gift wraps, remote signing). A relay
+ * carries them. An index and a federation link never do: copying them to more
+ * places helps nobody who can read them and gives everybody else more to study.
+ */
+export const RESTRICTED_KINDS: readonly number[] = [4, 13, 14, 1059, 24133];
+const publicKinds = z
+  .array(z.number().int().nonnegative())
+  .min(1)
+  .refine(
+    (kinds) => !kinds.some((k) => RESTRICTED_KINDS.includes(k)),
+    `kinds ${RESTRICTED_KINDS.join(", ")} are readable by named readers only and may not be indexed or federated (OSP-20)`,
+  );
+
 const urlOrSecret = z.union([z.string().url(), secretRef]);
 
 /** A chainId used as an object key — object keys are always strings in JSON,
@@ -377,7 +392,7 @@ const Services = z.object({
     .object({
       publicRead: z.string().url().optional(),
       /** Event kinds to index. No implicit "all" — widening is a visible edit. */
-      kinds: z.array(z.number().int().nonnegative()).min(1),
+      kinds: publicKinds,
       ingestIntervalSeconds: z.number().int().positive().optional(),
     })
     .optional(),
@@ -687,7 +702,7 @@ const Peer = z.object({
    * declares nothing carries nothing, so widening what leaves the node is always
    * a visible edit.
    */
-  kinds: z.array(z.number().int().nonnegative()).min(1),
+  kinds: publicKinds,
   /**
    * Why this peer is trusted, in plain language. Required: a trust decision with
    * no stated reason is one nobody can review later, and this is the file a

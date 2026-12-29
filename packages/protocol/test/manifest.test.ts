@@ -695,3 +695,15 @@ test("a resident agent declaration validates — and the testnode fixture exerci
   assert.equal(t.services.buzz!.acpAgents![0].name, "testagent");
 });
 
+
+test("OSP-20: sealed kinds can be neither indexed nor federated", () => {
+  const indexed = structuredClone(roebel);
+  indexed.services.indexer.kinds.push(1059);
+  const r = safeParseManifest(indexed);
+  assert.equal(r.success, false);
+  assert.match(JSON.stringify(r), /named readers only/);
+
+  const federated = structuredClone(roebel);
+  federated.peers[0].kinds.push(13);
+  assert.equal(safeParseManifest(federated).success, false);
+});

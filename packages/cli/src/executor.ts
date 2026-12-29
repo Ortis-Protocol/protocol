@@ -33,6 +33,9 @@ export const RSYNC_DELETE_EXCLUDES = [
   // And the app keys list (OSP-16, relay-sync APPKEYS_PATH): wiping it cuts
   // off every app a member has permitted until the next sync pass.
   "--exclude=strfry-policy/appkeys.txt",
+  // And the group inboxes (OSP-20): kept by the operator on the box. Wiping it
+  // stops every members' area from receiving until someone adds the keys again.
+  "--exclude=strfry-policy/inboxes.txt",
   "--exclude=strfry-policy/publisher-keys.txt",
   // The monetization opt-out list is also GENERATED / box-edited STATE — an
   // author's consent to be excluded from paid access, set via the admin

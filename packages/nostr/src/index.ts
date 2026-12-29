@@ -123,3 +123,19 @@ export type {
 
 export { connectLink, randomHex, requestGrant } from "./connect";
 export type { ConnectLinkInput, GrantWish, RelayPort, RequestOptions, RequestResult } from "./connect";
+
+export {
+  KIND_GIFT_WRAP,
+  KIND_GROUP_KEY,
+  KIND_SEAL,
+  SEALED_TIME_SPREAD_SECONDS,
+  createGroupKey,
+  openSealed,
+  readGroupKey,
+  sealFor,
+  shareGroupKey,
+} from "./sealed";
+export type { GroupKey, GroupKeyShare, OpenFailure, OpenResult, Rumor, SealInput, SealOptions } from "./sealed";
+
+export { RESTRICTED_KINDS, findLeaks, isRestrictedKind, visibilityOf } from "./privacy";
+export type { Leak, LeakRule, Visibility } from "./privacy";
