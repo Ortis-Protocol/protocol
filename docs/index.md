@@ -26,6 +26,8 @@ This needs no key and no account. It returns the three newest posts of the first
 curl "https://index.roebel.app/events?kinds=1&limit=3"
 ```
 
+To see what an app can look like, open [Ortis Lite](https://ortis-lite.vercel.app). It shows the same public data in the browser, in German, and its [source code](https://github.com/Ortis-Protocol/Roebel-App/tree/main/apps/lite) is open.
+
 ## How finished is this?
 
 It is early. One community runs on the protocol. The libraries are at version 0.x and will change. Eight of the twenty specs are only sketches. Where something does not work yet, these docs say so.
