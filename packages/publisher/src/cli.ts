@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { deriveOrgIdentity } from "@ortis-protocol/nostr";
 import { backfeedOnce } from "./backfeed.js";
+import { orgKeyLookup } from "./listings.js";
 import { TOWN_SCOPE } from "./mappers.js";
 import { publishOnce, type DatasetName, type LedgerRow } from "./sync.js";
 
@@ -25,7 +26,7 @@ function required(name: string): string {
   return value;
 }
 
-const VALID_DATASETS = new Set<DatasetName>(["events", "cinema", "orgs", "articles", "marketplace", "deals", "news", "businesses", "notices", "menus", "proposals", "forum", "vorhaben", "orgtools"]);
+const VALID_DATASETS = new Set<DatasetName>(["events", "cinema", "orgs", "articles", "marketplace", "deals", "news", "businesses", "notices", "menus", "proposals", "forum", "vorhaben", "orgtools", "listings"]);
 
 async function main(): Promise<void> {
   const nodeId = required("NODE_ID");
@@ -42,7 +43,7 @@ async function main(): Promise<void> {
     .map((d) => d.trim())
     .filter((d): d is DatasetName => VALID_DATASETS.has(d as DatasetName));
   if (datasets.length === 0) {
-    console.error("PUBLISH_DATASETS names no known dataset (events, cinema, orgs, articles, marketplace, deals, news, businesses, notices, menus, proposals, forum, vorhaben, orgtools)");
+    console.error("PUBLISH_DATASETS names no known dataset (events, cinema, orgs, articles, marketplace, deals, news, businesses, notices, menus, proposals, forum, vorhaben, orgtools, listings)");
     process.exit(2);
   }
 
@@ -177,6 +178,9 @@ async function main(): Promise<void> {
         updateRow,
         insertRow,
         ...(governor ? { governor } : {}),
+        ...(process.env.ORG_REGISTRY_RPC_URL && process.env.ORG_REGISTRY_ADDRESS
+          ? { isOrgKeyAuthorized: orgKeyLookup(process.env.ORG_REGISTRY_RPC_URL, process.env.ORG_REGISTRY_ADDRESS) }
+          : {}),
         ...(process.env.PUBLIC_BASE_URL ? { publicBase: process.env.PUBLIC_BASE_URL } : {}),
         ...(mirrorMedia ? { mirrorMedia } : {}),
         // Announce signing keys BEFORE publishing, atomically — the allow-list

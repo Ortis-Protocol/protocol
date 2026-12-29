@@ -1677,6 +1677,22 @@ test("the orgtools dataset renders with the web address its events link to (OSP-
   assert.doesNotMatch(renderComposeYml(services({ datasets: ["orgs", "orgtools"] })), /PUBLIC_BASE_URL/);
 });
 
+test("the listings dataset gets the OrgRegistry it checks confirmations against (OSP-19)", () => {
+  const node = (datasets: string[], orgRegistry?: string) =>
+    ({
+      ...roebel,
+      chain: { ...roebel.chain, rpc: "$GNOSIS_RPC" },
+      contracts: { ...roebel.contracts, orgRegistry },
+      services: { ...roebel.services, publisher: { datasets } },
+    }) as typeof roebel;
+  const registry = "0x320b4ea2f4E31b81245e684D08AF593DE05E9919";
+  const compose = renderComposeYml(node(["orgs", "listings"], registry));
+  assert.match(compose, new RegExp(`ORG_REGISTRY_ADDRESS: "${registry}"`));
+  assert.match(compose, /ORG_REGISTRY_RPC_URL: "\$\{GNOSIS_RPC\}"/);
+  assert.doesNotMatch(renderComposeYml(node(["orgs"], registry)), /ORG_REGISTRY/);
+  assert.doesNotMatch(renderComposeYml(node(["listings"])), /ORG_REGISTRY/);
+});
+
 test("every service has a log size limit, so no container can fill the disk", () => {
   for (const m of [roebel, testnode]) {
     const compose = renderComposeYml(m);

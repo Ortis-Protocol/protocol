@@ -5,7 +5,9 @@ import {
   type NostrEvent,
   type OrgIdentity,
 } from "@ortis-protocol/nostr";
+import { orgIdFromUuid } from "@ortis-protocol/protocol";
 import { htmlToMarkdown } from "./html-to-md.js";
+import { claimedProfileToSpec, confirmationsToSpecs, nextConfirmation, profileDeletionToSpec, PROFILE_LEDGER_SOURCE } from "./listings.js";
 import {
   articleToSpec,
   businessToSpec,
@@ -49,7 +51,7 @@ import { buergervotumToSpec, contractToSpec, payoutLineToSpec, taskToSpec } from
 
 export type DatasetName =
   | "events" | "cinema" | "orgs" | "articles" | "marketplace" | "deals"
-  | "news" | "businesses" | "notices" | "menus" | "proposals" | "forum" | "vorhaben" | "orgtools";
+  | "news" | "businesses" | "notices" | "menus" | "proposals" | "forum" | "vorhaben" | "orgtools" | "listings";
 
 /** One ledger row per published event that a spec asked to record. */
 export interface LedgerRow {
@@ -102,6 +104,9 @@ export interface PublisherDeps {
    * `orgtools` events link to the join route and the campaign page. */
   publicBase?: string;
   insertRow?: (table: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  /** OrgRegistry `isNostrKeyAuthorized`. Without it (or `updateRow`) the
+   * `listings` dataset publishes profiles but confirms no listing. */
+  isOrgKeyAuthorized?: (orgId: string, pubkeyHex: string) => Promise<boolean>;
 }
 
 export interface PublishSummary {
@@ -177,8 +182,23 @@ export async function buildSpecs(
     }
   }
 
-  if (wantsOrgs) {
+  // Organisations that hold or held a listing publish what they confirmed and
+  // nothing else. Without that list no organisation profile goes out this pass:
+  // it could contain fields somebody chose to keep private.
+  let listingOrgs: Set<string> | null = new Set();
+  if (deps.datasets.includes("listings")) {
+    try {
+      const claims = await deps.fetchRows("listing_claims", LISTING_CLAIMS_QUERY);
+      listingOrgs = new Set(claims.map((c) => String(c.account_id)));
+      specs.push(...(await buildListingSpecs(deps, claims)));
+    } catch (error) {
+      listingOrgs = null;
+      deps.log?.(`listings load failed, skipping listings + orgs this pass: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (wantsOrgs && listingOrgs) {
     for (const row of orgRows) {
+      if (listingOrgs.has(String(row.id))) continue;
       const spec = orgToSpec(row, deps.nodeId);
       if (spec) specs.push(spec);
     }
@@ -409,6 +429,73 @@ function sumDecimals(values: unknown[]): string {
  * dataset: addressable events replace themselves, unchanged rows re-sign to
  * the same id.
  */
+const LISTING_CLAIMS_QUERY =
+  "select=id,listing_url,account_id,status,claimed_at,updated_at,public_profile,confirmation,confirmation_at&order=claimed_at.asc";
+
+/** OSP-19: confirmed profiles, deletions of profiles taken back, and the node's confirmations. */
+async function buildListingSpecs(
+  deps: Pick<PublisherDeps, "fetchRows" | "nodeId">,
+  claims: Record<string, unknown>[],
+): Promise<PublishSpec[]> {
+  const specs: PublishSpec[] = [];
+  // An organisation can have held several listings; the active claim speaks for it, else the last one.
+  const byOrg = new Map<string, Record<string, unknown>>();
+  for (const claim of claims) {
+    const org = String(claim.account_id);
+    if (byOrg.get(org)?.status !== "active") byOrg.set(org, claim);
+  }
+  const takenBack: Record<string, unknown>[] = [];
+  for (const claim of byOrg.values()) {
+    const spec = claimedProfileToSpec(claim, deps.nodeId);
+    if (spec) specs.push(spec);
+    else takenBack.push(claim);
+  }
+  if (takenBack.length) {
+    const ids = takenBack.map((c) => String(c.account_id)).join(",");
+    const ledger = await deps.fetchRows("nostr_publications", `select=source_id,event_id&source_type=eq.${PROFILE_LEDGER_SOURCE}&source_id=in.(${ids})`);
+    const eventOf = new Map(ledger.map((l) => [String(l.source_id), typeof l.event_id === "string" ? l.event_id : null]));
+    for (const claim of takenBack) {
+      const spec = profileDeletionToSpec(claim, eventOf.get(String(claim.account_id)) ?? null);
+      if (spec) specs.push(spec);
+    }
+  }
+  return [...specs, ...confirmationsToSpecs(claims, deps.nodeId)];
+}
+
+/**
+ * Bring each claim's stored confirmation in line with the chain. The change
+ * time is stored with it, so the kind 32140 event keeps one id across passes.
+ * An unreachable chain changes nothing.
+ */
+export async function syncConfirmations(deps: PublisherDeps): Promise<void> {
+  if (!deps.updateRow) return;
+  const claims = await deps.fetchRows("listing_claims", LISTING_CLAIMS_QUERY);
+  const held = claims.filter((c) => c.status === "active");
+  const accounts = held.length
+    ? new Set((await deps.fetchRows("accounts", `select=id&id=in.(${held.map((c) => String(c.account_id)).join(",")})`)).map((a) => String(a.id)))
+    : new Set<string>();
+  for (const claim of claims) {
+    try {
+      const org = String(claim.account_id);
+      if (claim.status === "active" && !accounts.has(org)) {
+        // The organisation's account was deleted: its claim ends with it.
+        const ended = { status: "withdrawn", public_profile: null, updated_at: new Date().toISOString() };
+        await deps.updateRow("listing_claims", `id=eq.${String(claim.id)}`, ended);
+        Object.assign(claim, ended);
+      }
+      if (!deps.isOrgKeyAuthorized) continue;
+      // A claim that is over needs no chain read.
+      const open = claim.status === "active" && !!claim.public_profile;
+      const pubkey = deriveOrgIdentity(deps.nodeSecret, deps.nodeId, `org-${org}`).publicKey;
+      const next = nextConfirmation(claim, open && (await deps.isOrgKeyAuthorized(orgIdFromUuid(org), pubkey)));
+      if (next === claim.confirmation) continue;
+      await deps.updateRow("listing_claims", `id=eq.${String(claim.id)}`, { confirmation: next, confirmation_at: new Date().toISOString() });
+    } catch (error) {
+      deps.log?.(`listing confirmation unchanged: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
 /** OSP-17: membership offers, campaigns and sponsor lists of organisations. */
 async function buildOrgToolSpecs(
   deps: Pick<PublisherDeps, "fetchRows" | "nodeId" | "publicBase"> & { nodeSecret?: string },
@@ -627,6 +714,13 @@ export function signSpec(
 
 export async function publishOnce(deps: PublisherDeps): Promise<PublishSummary> {
   const log = deps.log ?? (() => {});
+  if (deps.datasets.includes("listings")) {
+    try {
+      await syncConfirmations(deps);
+    } catch (error) {
+      log(`listing confirmations not checked: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
   const specs = await buildSpecs(deps);
   if (deps.mirrorMedia) await mirrorSpecMedia(specs, deps.mirrorMedia);
 

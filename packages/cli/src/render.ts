@@ -956,7 +956,7 @@ function composeYml(m: NetizenManifest): string {
       MEDIA_DIR: "/media"${m.services.indexer?.publicRead ? `\n      MEDIA_PUBLIC_BASE: "${m.services.indexer.publicRead}"` : ""}${pub.backfeed ? `\n      BACKFEED: "true"` : ""}${pub.publicBase ? `\n      PUBLIC_BASE_URL: "${pub.publicBase}"` : ""}
       SUPABASE_URL: "\${SUPABASE_URL}"
       SUPABASE_SERVICE_KEY: "\${SUPABASE_SERVICE_KEY}"
-      NODE_AGENT_SECRET: "\${NODE_AGENT_SECRET}"${pub.datasets.includes("proposals") && m.contracts?.governor ? `\n      PROPOSAL_GOVERNOR: "${m.contracts.governor}"` : ""}
+      NODE_AGENT_SECRET: "\${NODE_AGENT_SECRET}"${pub.datasets.includes("proposals") && m.contracts?.governor ? `\n      PROPOSAL_GOVERNOR: "${m.contracts.governor}"` : ""}${pub.datasets.includes("listings") && m.contracts?.orgRegistry && m.chain ? `\n      # OSP-19: a listing is confirmed only while the org's Safe authorises its key.\n      ORG_REGISTRY_ADDRESS: "${m.contracts.orgRegistry}"\n      ORG_REGISTRY_RPC_URL: "${m.chain.rpc.startsWith("$") ? `\${${m.chain.rpc.slice(1)}}` : m.chain.rpc}"` : ""}
     depends_on: [strfry]`,
       );
     }

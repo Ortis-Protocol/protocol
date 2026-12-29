@@ -344,8 +344,7 @@ export async function listOrgs(client: RecordClient): Promise<OrgRow[]> {
   for (const ev of events) {
     const orgTag = ev.tags.find((t) => t[0] === "netizen_org");
     if (!orgTag) continue;
-    const slug = orgTag[1];
-    if (!slug) continue;
+    if (!orgTag[1]) continue;
     let profile: Record<string, unknown>;
     try {
       profile = JSON.parse(ev.content) as Record<string, unknown>;
@@ -353,6 +352,9 @@ export async function listOrgs(client: RecordClient): Promise<OrgRow[]> {
       continue;
     }
     const str = (k: string) => (typeof profile[k] === "string" ? (profile[k] as string) : null);
+    // The tag holds a slug on older profiles and the OSP-14 org id on claimed
+    // ones (OSP-19), so a slug in the content wins.
+    const slug = str("slug") ?? orgTag[1];
     rows.push({
       // kind 0 carries no `d` tag — the record's account id is not published
       // (orgToSpec/businessToSpec, mappers.ts), so the slug IS the id a
