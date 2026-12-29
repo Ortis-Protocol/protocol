@@ -60,6 +60,11 @@ export class RelayClient {
     string,
     { events: NostrEvent[]; done: (events: NostrEvent[]) => void }
   >();
+  /** Open-ended subscriptions, see `subscribe`. Each belongs to the socket it was opened on. */
+  private readonly listeners = new Map<
+    string,
+    { socket: WebSocketLike; onEvent: (event: NostrEvent) => void; onClose?: () => void }
+  >();
 
   constructor(
     readonly url: string,
@@ -119,6 +124,11 @@ export class RelayClient {
           this.subscriptions.delete(id);
           sub.done(sub.events);
         }
+        for (const [id, listener] of this.listeners) {
+          if (listener.socket !== socket) continue;
+          this.listeners.delete(id);
+          listener.onClose?.();
+        }
       };
       socket.onmessage = (event) => this.handleMessage(event.data);
     });
@@ -147,11 +157,19 @@ export class RelayClient {
     if (type === "EVENT") {
       const [subId, event] = rest as [string, NostrEvent];
       this.subscriptions.get(subId)?.events.push(event);
+      this.listeners.get(subId)?.onEvent(event);
       return;
     }
 
     if (type === "EOSE" || type === "CLOSED") {
       const [subId] = rest as [string];
+      // EOSE only ends a query: a listener stays for whatever comes next.
+      const listener = type === "CLOSED" ? this.listeners.get(subId) : undefined;
+      if (listener) {
+        this.listeners.delete(subId);
+        listener.onClose?.();
+        return;
+      }
       const sub = this.subscriptions.get(subId);
       if (!sub) return;
       this.subscriptions.delete(subId);
@@ -216,6 +234,33 @@ export class RelayClient {
       this.subscriptions.set(subId, { events: [], done: finish });
       this.send(socket, ["REQ", subId, ...filters]);
     });
+  }
+
+  /**
+   * Run a REQ and keep it open: `onEvent` gets the stored matches first and then
+   * every new one as it arrives. Use this for ephemeral kinds, which a relay
+   * need not store, so `query` can miss them.
+   *
+   * Returns a function that ends the subscription. `onClose` is called when the
+   * relay or the connection ends it; it is not opened again by itself.
+   */
+  async subscribe(
+    filters: Filter[],
+    onEvent: (event: NostrEvent) => void,
+    onClose?: () => void,
+  ): Promise<() => void> {
+    const socket = await this.connect();
+    const subId = randomSubscriptionId();
+    this.listeners.set(subId, { socket, onEvent, onClose });
+    this.send(socket, ["REQ", subId, ...filters]);
+    return () => {
+      if (!this.listeners.delete(subId)) return;
+      try {
+        if (socket.readyState === OPEN) this.send(socket, ["CLOSE", subId]);
+      } catch {
+        /* socket already gone */
+      }
+    };
   }
 
   close(): void {

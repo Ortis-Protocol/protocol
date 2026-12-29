@@ -147,3 +147,35 @@ describe("query", () => {
     assert.deepEqual(await client.query([{ kinds: [1] }]), []);
   });
 });
+
+describe("subscribe", () => {
+  const note = buildNoteEvent(SECRET_KEY, "hello");
+
+  it("stays open after EOSE and ends with a CLOSE frame", async () => {
+    const { client, socket } = clientWith((frame, s) => {
+      if (frame[0] === "REQ") setTimeout(() => s.receive(["EOSE", frame[1]]), 0);
+    });
+    const heard: string[] = [];
+    const stop = await client.subscribe([{ kinds: [1] }], (event) => heard.push(event.id));
+    await new Promise((r) => setTimeout(r, 10));
+    const subId = socket().sent[0][1];
+    socket().receive(["EVENT", subId, note]);
+    assert.deepEqual(heard, [note.id]);
+    stop();
+    socket().receive(["EVENT", subId, note]);
+    assert.deepEqual(heard, [note.id]);
+    assert.deepEqual(socket().sent.at(-1), ["CLOSE", subId]);
+    client.close();
+  });
+
+  it("says when the relay or the connection ended it", async () => {
+    const { client, socket } = clientWith(() => undefined);
+    let closed = 0;
+    await client.subscribe([{ kinds: [1] }], () => undefined, () => closed++);
+    socket().receive(["CLOSED", socket().sent[0][1], "error: shutting down"]);
+    assert.equal(closed, 1);
+    await client.subscribe([{ kinds: [1] }], () => undefined, () => closed++);
+    socket().close();
+    assert.equal(closed, 2);
+  });
+});
