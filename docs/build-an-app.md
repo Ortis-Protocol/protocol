@@ -18,8 +18,12 @@ For Röbel, the relay is `wss://relay.roebel.app` and the index is `https://inde
 ## 1. Install
 
 ```bash
+mkdir my-app && cd my-app
+npm init -y
 npm install @ortis-protocol/nostr @ortis-protocol/record-client
 ```
+
+Save the examples below in a file that ends in `.mjs`, such as `app.mjs`, and run it with `node app.mjs`. They also work unchanged in a TypeScript project. With the ending `.js` it depends on your project's settings whether `import` works.
 
 App keys need version 0.2.0 or newer of both packages. Check what you got with `npm ls @ortis-protocol/nostr`.
 
@@ -60,7 +64,7 @@ Make one key per member and keep it. It is a secret: whoever has it can write wh
 ```ts
 import { RelayClient, connectLink, getPublicKeyHex, randomHex, requestGrant } from "@ortis-protocol/nostr";
 
-const appSecretKey = crypto.getRandomValues(new Uint8Array(32)); // store this
+const appSecretKey = crypto.getRandomValues(new Uint8Array(32)); // a secret, see below
 const secret = randomHex(16);                                    // new for every attempt
 const handshakeRelay = "wss://nos.lol";                          // a public relay, see below
 
@@ -88,6 +92,17 @@ if (result.status === "granted") {
 }
 ```
 
+`requestGrant` waits up to five minutes for the member. Change that with `timeoutMs`.
+
+**Keep the key.** You need the same key every time the app writes. As text it is easier to store:
+
+```ts
+const text = Array.from(appSecretKey, (b) => b.toString(16).padStart(2, "0")).join("");
+const again = Uint8Array.from(text.match(/../g) ?? [], (h) => parseInt(h, 16));
+```
+
+Put it where you keep other secrets, never in your code. If you lose it, ask the member for a new grant.
+
 The other results are `declined`, `refused` (the member's app did not accept the request), `timeout`, `cancelled`, `bad-answer` and `relay-error`.
 
 **What you may ask for:** kinds below 10000, except profile (0), contacts (3) and account deletion (62), and except kinds the node reserves for itself. At most 366 days. Ask for as little as you need: the member sees the list before deciding.
@@ -95,6 +110,8 @@ The other results are `declined`, `refused` (the member's app did not accept the
 **Why another relay for the handshake?** A community's relay takes events only from members and from keys they allowed. Your key is not allowed yet, so the handshake needs a relay that is open to everyone. The messages are encrypted; that relay sees which two keys talk, not what they say.
 
 ## 4. Post in the member's name
+
+`appSecretKey` is the key from step 3, and `memberKey` is `result.member`. The post is real and public, so show the member the text first.
 
 ```ts
 import { RelayClient, buildDelegatedEvent } from "@ortis-protocol/nostr";
@@ -150,6 +167,7 @@ The rules are in [OSP-18](https://github.com/Ortis-Protocol/osps/blob/main/osps/
 [`packages/app-key-demo`](https://github.com/Ortis-Protocol/protocol/tree/main/packages/app-key-demo) is a small page that does steps 3 and 4:
 
 ```bash
+git clone https://github.com/Ortis-Protocol/protocol && cd protocol
 pnpm install
 pnpm --filter @ortis-protocol/app-key-demo dev   # http://localhost:8046
 ```
