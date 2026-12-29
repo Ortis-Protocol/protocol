@@ -12,8 +12,10 @@ Then pick what you want to do:
 | I want to | Go to |
 |---|---|
 | Look up a word | [Glossary](glossary.md) |
+| Know what is public, what is private, and how that is ensured | [Privacy](privacy/index.md) |
 | Read a community's public data, in any language, without a library | [Read the record over HTTP](read-over-http.md) |
 | Build an app that reads and posts | [Build an app](build-an-app.md) |
+| Send something only one member or one group can read | [Sealed events and groups](privacy/sealed-events.md) |
 | Use an AI agent to build, or build an AI agent | [For AI agents](ai-agents.md) |
 | Build a small app that runs inside the Röbel app | [Mini-apps](https://github.com/Ortis-Protocol/miniapps) |
 | Look up a function | [`nostr`](reference/nostr.md), [`record-client`](reference/record-client.md) |
@@ -30,4 +32,4 @@ To see what an app can look like, open [Ortis Lite](https://ortis-lite.vercel.ap
 
 ## How finished is this?
 
-It is early. One community runs on the protocol. The libraries are at version 0.x and will change. Eight of the twenty specs are only sketches. Where something does not work yet, these docs say so.
+It is early. One community runs on the protocol. The libraries are at version 0.x and will change. Eight of the twenty-one specs are only sketches. Where something does not work yet, these docs say so.

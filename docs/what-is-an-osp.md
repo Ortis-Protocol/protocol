@@ -42,6 +42,7 @@ In an OSP, **MUST** means required, **SHOULD** means do it unless you have a goo
 | [17 Organisation Membership, Campaigns and Sponsors](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0017-organisation-membership-and-funds.md) | What a club shows of its members and money | Draft |
 | [18 Posts and Places](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0018-posts-and-places.md) | Which community and place a post belongs to | Draft |
 | [19 Claimed Business Profiles](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0019-claimed-business-profiles.md) | How a business takes over its directory entry | Draft |
+| [20 Privacy](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0020-privacy.md) | What is public, what only named readers can open, and what is never published | Draft |
 
 "Vorhaben" is German for a project the community has decided to carry out.
 

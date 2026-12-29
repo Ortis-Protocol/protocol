@@ -1,6 +1,6 @@
 # @ortis-protocol/nostr
 
-Keys, signed events and a small relay client for the [Ortis Protocol](https://github.com/Ortis-Protocol/protocol/blob/main/docs/what-is-ortis.md). Use it to write posts for a member, to check that a post is genuine, and to ask a member for permission.
+Keys, signed events and a small relay client for the [Ortis Protocol](https://github.com/Ortis-Protocol/protocol/blob/main/docs/what-is-ortis.md). Use it to write posts for a member, to check that a post is genuine, to ask a member for permission, and to send something only named readers can open.
 
 To only read a community's data, use [`@ortis-protocol/record-client`](https://github.com/Ortis-Protocol/protocol/blob/main/packages/record-client/README.md).
 
@@ -8,7 +8,7 @@ To only read a community's data, use [`@ortis-protocol/record-client`](https://g
 npm install @ortis-protocol/nostr
 ```
 
-ES modules only. Runs in browsers, React Native and Node 22 or newer. App keys need version 0.2.0 or newer.
+ES modules only. Runs in browsers, React Native and Node 22 or newer. App keys need version 0.2.0 or newer, sealed events 0.3.0 or newer.
 
 Four words you need: an **event** is one signed entry, such as a post. Its **kind** is a number that says what it is (`1` is a post). A **relay** is the server that takes events. A **grant** is a member's signed permission for an app.
 
@@ -50,6 +50,19 @@ export async function post(appSecretKey: Uint8Array, memberKey: string, text: st
 
 To delete that post later, build another delegated event of kind `5` with the tag `["e", "<event id>"]`.
 
+## Send something only one reader can open
+
+```ts
+import { openSealed, sealFor } from "@ortis-protocol/nostr";
+
+const wrap = sealFor(secretKey, readerKey, { kind: 1, content: "Nur für dich." });
+// publish `wrap`; the reader fetches kind 1059 with their key in "#p", then:
+const opened = openSealed(readerSecretKey, wrap);
+if (opened.ok) console.log(opened.author, opened.event.content);
+```
+
+`sealFor` returns a gift wrap, an event of kind `1059`. A relay and everyone who reads it learn that `readerKey` received something, and not who wrote it or what it says. A group is a key several people hold: seal for the group's public key and every holder can open it. The guide, with groups and the limits, is [Sealed events and groups](https://github.com/Ortis-Protocol/protocol/blob/main/docs/privacy/sealed-events.md).
+
 ## Functions
 
 **Ask for permission**
@@ -71,6 +84,18 @@ To delete that post later, build another delegated event of kind `5` with the ta
 | `checkDelegatedEvent(event, grantEvent)` | Whether the grant covers this event |
 | `isGrantActive(grant, now)`, `grantEnd(grant)` | Whether it still runs, and when it ends. Times are Unix seconds |
 | `isGrantableKind(kind)` | Whether a grant may list this kind |
+
+**Sealed events and privacy**
+
+| Function | Does |
+|---|---|
+| `sealFor(secretKey, reader, { kind, content, tags?, createdAt? })` | Makes a sealed event for one reader or one group. Returns the gift wrap |
+| `openSealed(secretKey, wrap)` | Opens it. Returns `{ ok, author, event, wrapId }` or `{ ok: false, reason }`. Never throws |
+| `createGroupKey()` | Makes a group's key: `{ secretKey, publicKey }` |
+| `shareGroupKey(adminSecretKey, member, group, { name?, previous? })` | Hands the group's key to one member, as a sealed event |
+| `readGroupKey(secretKey, wrap)` | Reads a group key somebody shared with you, or `null`. Check `from` before you trust it |
+| `findLeaks(event)` | Lists what a public event should not carry: a secret key, an account link, an address, an email address |
+| `visibilityOf(event)`, `isRestrictedKind(kind)` | Whether a kind is readable by named readers only |
 
 **Events**
 
@@ -115,9 +140,10 @@ There is no subscription for live updates yet. On a system without a built-in `W
 - Your app makes a key **of its own** for each member. Never ask for a member's secret key.
 - An app key is a secret. Keep it out of code, logs and URLs.
 - Times are Unix **seconds**, not milliseconds.
+- What you opened from a sealed event stays on the reader's device. Do not publish it, log it or send it to a server.
 
 ## More
 
-Rules behind this package: [OSP-4](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0004-node-api.md) (reading and writing) and [OSP-16](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0016-delegated-app-keys.md) (app keys). Using an AI assistant? Give it the [page for AI agents](https://github.com/Ortis-Protocol/protocol/blob/main/docs/ai-agents.md).
+Rules behind this package: [OSP-4](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0004-node-api.md) (reading and writing), [OSP-16](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0016-delegated-app-keys.md) (app keys) and [OSP-20](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0020-privacy.md) (privacy and sealed events). Using an AI assistant? Give it the [page for AI agents](https://github.com/Ortis-Protocol/protocol/blob/main/docs/ai-agents.md).
 
 Version 0.x: functions can still change. Licence: MIT.

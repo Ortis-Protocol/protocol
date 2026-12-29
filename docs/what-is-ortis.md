@@ -35,6 +35,8 @@ The **Röbel app** is another app: the one for the first community. [Ortis Lite]
 
 **Votes.** A community can vote. Single ballots stay secret, and the result is published.
 
+**Privacy.** The record is public, and a person's life is not. Each kind of data has a fixed place: public, sealed for named readers, or kept off the record. [Privacy](privacy/index.md) explains which is which and how it is ensured.
+
 ## What happens when somebody posts
 
 1. Anna writes "Lost my keys at the harbour" in an app.
@@ -55,6 +57,10 @@ If Anna deletes the post, the relay and the index delete it as well. Copies that
 | Proposals and results | Which wallet address belongs to which posting key |
 | Which apps a member has allowed to post | Who is a member of which club |
 
+Between the two there is a third kind: **sealed** entries, which are on the relay and can be opened only by the readers they were encrypted for. A message to a club's board is one, a single ballot is another.
+
+Not everything is as private as people expect. Payments are public for anyone who knows a member's account, and everything a member posts carries the same key. [What is not private](privacy/limits.md) lists all of it.
+
 ## Common questions
 
 **Do I need a blockchain or a wallet to build an app?** No. Reading needs nothing at all, and posting needs a key that your app makes itself. The blockchain is used for membership, votes and payments.
@@ -70,4 +76,5 @@ If Anna deletes the post, the relay and the index delete it as well. Copies that
 ## Next
 
 - [What is an OSP?](what-is-an-osp.md)
+- [Privacy](privacy/index.md)
 - [Build an app](build-an-app.md)
