@@ -220,6 +220,9 @@ const NOT_DELETED_GUARD = `
     WHERE dl.pubkey = $2 AND dl.target_kind = $3
       AND dl.target_d IS NOT DISTINCT FROM $10 AND dl.created_at >= $4
   )
+  AND NOT EXISTS (
+    SELECT 1 FROM nostr_vanished v WHERE v.pubkey = $2 AND v.vanished_until >= $4
+  )
 `;
 
 export const INSERT_SQL = `

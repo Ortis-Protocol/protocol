@@ -74,4 +74,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_nostr_deletions_id
   ON nostr_deletions (pubkey, target_id) WHERE target_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_nostr_deletions_addr
   ON nostr_deletions (pubkey, target_kind, target_d) WHERE target_kind IS NOT NULL;
+
+-- Account deletions (NIP-62 "request to vanish"): everything this key signed up
+-- to and including vanished_until is gone and must not come back from a peer.
+CREATE TABLE IF NOT EXISTS nostr_vanished (
+  pubkey         text PRIMARY KEY,
+  vanished_until bigint NOT NULL
+);
 `;

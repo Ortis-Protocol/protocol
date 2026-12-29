@@ -969,7 +969,9 @@ export function renderComposeYml(m: NetizenManifest): string {
       MEDIA_DIR: "/media"
       DATABASE_URL: "postgres://indexer:\${POSTGRES_PASSWORD}@postgres:5432/indexer"
       SOURCES: '${JSON.stringify(sources)}'
-      INGEST_INTERVAL_SECONDS: "${idx.ingestIntervalSeconds ?? 120}"
+      INGEST_INTERVAL_SECONDS: "${idx.ingestIntervalSeconds ?? 120}"${
+        m.services.chat?.nostr?.relay ? `\n      PUBLIC_RELAY_URLS: "${m.services.chat.nostr.relay}"` : ""
+      }
       PORT: "8080"
     expose: ["8080"]
     depends_on: [postgres, strfry]`,

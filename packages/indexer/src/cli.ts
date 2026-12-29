@@ -56,6 +56,7 @@ async function main(): Promise<void> {
           await pool.query(sql, values);
         },
         query,
+        relayUrls: (process.env.PUBLIC_RELAY_URLS ?? "").split(",").map((u) => u.trim()).filter(Boolean),
         // Resume from what is already indexed for this exact source, so a restart
         // costs one small overlap rather than a full re-read.
         // Per (source, kind): a shared watermark would let the newest feed post

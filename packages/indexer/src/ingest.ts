@@ -32,6 +32,13 @@ import {
   replaceableDTag,
   toRow,
 } from "./query.js";
+import {
+  DELETE_VANISHED_SQL,
+  INSERT_VANISHED_SQL,
+  KIND_VANISH,
+  MEMBER_VANISHED_SQL,
+  vanishAddressesUs,
+} from "./vanish.js";
 
 /**
  * Pulling a relay's public events into the index.
@@ -60,6 +67,8 @@ export interface IngestDeps {
   query?: (sql: string, values: unknown[]) => Promise<Record<string, unknown>[]>;
   /** Newest `created_at` already indexed for this source, so a pass resumes. */
   watermark: (nodeId: string, relay: string, kind: number) => Promise<number | null>;
+  /** This node's public relay URLs, to recognise account deletions addressed to it. ALL_RELAYS always counts. */
+  relayUrls?: readonly string[];
   log?: (message: string) => void;
   makeClient?: (url: string) => Pick<RelayClient, "query" | "close">;
 }
@@ -123,6 +132,9 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
   // always read, whether or not the manifest lists their kind. Replaceable,
   // so no watermark: see above.
   if (!source.kinds.includes(KIND_APP_KEY_GRANT)) filters.push({ kinds: [KIND_APP_KEY_GRANT], limit: 500 });
+  // Account deletions are always read, and re-read in full: they are not
+  // stored as events, so there is no watermark, and applying one twice is a no-op.
+  if (!source.kinds.includes(KIND_VANISH)) filters.push({ kinds: [KIND_VANISH], limit: 500 });
 
   let events: NostrEvent[] = [];
   try {
@@ -133,10 +145,9 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
 
   // Grants first: an event and the grant that permits it can arrive in the
   // same pass, and the event is checked against what is already stored.
-  events = [
-    ...events.filter((e) => e.kind === KIND_APP_KEY_GRANT),
-    ...events.filter((e) => e.kind !== KIND_APP_KEY_GRANT),
-  ];
+  // Account deletions before everything, so nothing they cover is stored after.
+  const rank = (e: NostrEvent) => (e.kind === KIND_VANISH ? 0 : e.kind === KIND_APP_KEY_GRANT ? 1 : 2);
+  events = [0, 1, 2].flatMap((r) => events.filter((e) => rank(e) === r));
 
   /** Has the member removed this app key's grant? Then nothing of the key counts, ever again. */
   const grantRemoved = async (member: string, appKey: string): Promise<boolean> =>
@@ -147,6 +158,17 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
   for (const event of events) {
     if (!verifyEvent(event)) {
       rejected += 1;
+      continue;
+    }
+
+    if (event.kind === KIND_VANISH) {
+      // Applied, never stored. Only ever the signer's own record: the pubkey
+      // comes from the verified event, not from a tag.
+      if (delegationOf(event).type === "none" && vanishAddressesUs(event, deps.relayUrls ?? [])) {
+        const pubkey = event.pubkey.toLowerCase();
+        await deps.insert(INSERT_VANISHED_SQL, [pubkey, event.created_at]);
+        await deps.insert(DELETE_VANISHED_SQL, [pubkey, event.created_at, onBehalfContainment(pubkey)]);
+      }
       continue;
     }
 
@@ -167,7 +189,10 @@ export async function ingestSource(source: Source, deps: IngestDeps): Promise<In
       const [grantRow] = (await grantRemoved(member, appKey)) ? [] : await deps.query(GRANT_ROW_SQL, [member, appKey]);
       const check = checkDelegatedEvent(event, grantRow ? rowToEvent(grantRow) : null);
       // The member may have deleted this very event (§5); it must not come back.
-      const deletedByMember = check.valid && (await deps.query(MEMBER_DELETED_SQL, [member, event.id])).length > 0;
+      const deletedByMember =
+        check.valid &&
+        ((await deps.query(MEMBER_DELETED_SQL, [member, event.id])).length > 0 ||
+          (await deps.query(MEMBER_VANISHED_SQL, [member, event.created_at])).length > 0);
       if (!check.valid || deletedByMember) {
         rejected += 1;
         continue;

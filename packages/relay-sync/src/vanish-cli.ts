@@ -38,6 +38,7 @@ import {
   isHex64,
   removedAppKeys,
   parseVanishRequest,
+  vanishSettled,
   referencedIds,
   type NostrEvent,
   type VanishWork,
@@ -51,6 +52,10 @@ const PUBLIC_RELAY_URLS = (process.env.PUBLIC_RELAY_URLS ?? "")
   .filter(Boolean);
 const VANISH_DIR = process.env.VANISH_DIR ?? "/vanish";
 const INTERVAL_MS = Number(process.env.SCAN_INTERVAL_SECONDS ?? 300) * 1000;
+
+/** How long a vanish request stays readable before it is executed. Several index passes long. */
+const SETTLE_MS = Number(process.env.VANISH_SETTLE_SECONDS ?? 900) * 1000;
+const firstSeen = new Map<string, number>();
 
 const QUEUE = join(VANISH_DIR, "queue.log");
 const STATE = join(VANISH_DIR, "processed.json");
@@ -114,6 +119,9 @@ async function scanStore(
 
       if (evt.kind === KIND_VANISH) {
         const req = parseVanishRequest(evt, PUBLIC_RELAY_URLS.concat(url));
+        // Not settled: leave it unprocessed, the next pass looks again.
+        if (req && !vanishSettled(evt.id, firstSeen, Date.now(), SETTLE_MS)) continue;
+        firstSeen.delete(evt.id);
         if (req) {
           // OSP-16 §5: a vanish covers what the member's app keys wrote too.
           // Resolved BEFORE the author purge runs — it deletes the grants that

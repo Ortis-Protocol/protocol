@@ -76,6 +76,21 @@ export function parseVanishRequest(
   return { pubkey: evt.pubkey, until: evt.created_at };
 }
 
+/**
+ * Has a vanish request been visible long enough to act on? Purging the author
+ * also deletes the request itself, and every copy of the relay (index, mirror)
+ * learns of the deletion only by reading that request. Timed from when WE first
+ * saw it, not from created_at, which the client chooses.
+ */
+export function vanishSettled(id: string, firstSeen: Map<string, number>, nowMs: number, settleMs: number): boolean {
+  const seen = firstSeen.get(id);
+  if (seen === undefined) {
+    firstSeen.set(id, nowMs);
+    return settleMs <= 0;
+  }
+  return nowMs - seen >= settleMs;
+}
+
 /** The e-tag ids a kind-5 asks to delete — validated shape only, NOT ownership. */
 export function referencedIds(kind5: NostrEvent): string[] {
   if (kind5.kind !== KIND_DELETE) return [];

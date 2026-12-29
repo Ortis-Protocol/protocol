@@ -111,3 +111,12 @@ describe("work-queue codec", () => {
     assert.equal(normalizeRelayUrl(" WSS://X.Y/// "), "wss://x.y");
   });
 });
+
+it("a vanish request waits until copies of the relay had time to read it", async () => {
+  const { vanishSettled } = await import("../src/vanish.js");
+  const seen = new Map<string, number>();
+  assert.equal(vanishSettled("x", seen, 1_000, 900), false);
+  assert.equal(vanishSettled("x", seen, 1_500, 900), false);
+  assert.equal(vanishSettled("x", seen, 1_900, 900), true);
+  assert.equal(vanishSettled("y", new Map(), 0, 0), true);
+});
