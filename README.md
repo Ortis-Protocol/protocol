@@ -32,6 +32,10 @@ Node software:
 | `@ortis-protocol/router` | Routes AI requests between engines by sensitivity and cost |
 | `@ortis-protocol/agent-watcher` | Runs a node's mention-answering agent |
 
+## Build an app
+
+Start with [Build an app on Ortis](docs/build-an-app.md): read a community's record, ask a member for a key, post in their name.
+
 ## Develop
 
 ```bash
@@ -43,7 +47,7 @@ Node 22 or newer, pnpm 9.
 
 ## Status
 
-Nothing here is published to npm yet. Every package is version 0.1.0 and the APIs will change.
+The client libraries are on npm in early versions (0.x). The APIs will change.
 
 The packages were developed inside the first deployment (the town of Röbel/Müritz, Germany) and in a second repository, and were merged here in December 2026. Some names still show that history: the installer command is `netizen`, manifests are `*.netizen.json`, and a few stored identifiers keep the word "Netizen" because changing them would break existing data.
 

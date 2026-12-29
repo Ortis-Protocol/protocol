@@ -1,0 +1,149 @@
+# Build an app on Ortis
+
+This guide takes you from nothing to an app that reads a community's public record and posts in a member's name. You need no approval and no API key: the record is public, and the member decides what your app may write.
+
+You need Node 22 or newer, or any modern browser.
+
+> **Early days.** One community runs on the protocol so far: Röbel/Müritz in Germany. The libraries are 0.x and will change. Things that do not work yet are listed at the [end](#what-does-not-work-yet).
+
+## The idea in one minute
+
+- A **community** runs a **node**: a Nostr relay that stores its public record, and an index that makes the record searchable.
+- A **member** owns a key. Everything they publish is signed with it. Your app never sees that key.
+- Your app makes **a key of its own**. The member allows that key to write certain things until a certain date. This is called a **grant** ([OSP-16](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0016-delegated-app-keys.md)).
+- The member can stop your app at any time, or remove it together with everything it wrote.
+
+For Röbel, the relay is `wss://relay.roebel.app` and the index is `https://index.roebel.app`.
+
+## 1. Install
+
+```bash
+npm install @ortis-protocol/nostr @ortis-protocol/record-client
+```
+
+App keys need version 0.2.0 or newer of both packages.
+
+## 2. Read the record
+
+Reading needs no key and no sign-in.
+
+```ts
+import { RecordClient } from "@ortis-protocol/record-client";
+
+const record = new RecordClient("https://index.roebel.app");
+
+const posts = await record.events({ kinds: [1], limit: 20 });
+const oneMember = await record.events({ kinds: [1], member: [memberKey] });
+```
+
+Use `member`, not `authors`, for "everything this person wrote". `authors` only finds what they signed themselves; `member` also finds what apps wrote for them.
+
+To show a post's author, use `authorOf(event)` from `@ortis-protocol/nostr`. For a post written by an app, `event.pubkey` is the app's key, not the person.
+
+| Kind | What it is |
+|---|---|
+| 0 | Profile |
+| 1 | Post |
+| 7 | Reaction |
+| 11, 1111 | Forum topic, reply or comment |
+| 31922, 31923 | Calendar event |
+| 30023 | Article |
+
+All filters and endpoints are in [OSP-4](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0004-node-api.md).
+
+## 3. Ask a member for a key
+
+Make one key per member and keep it. It is a secret: whoever has it can write what the member allowed.
+
+```ts
+import { RelayClient, connectLink, getPublicKeyHex, randomHex, requestGrant } from "@ortis-protocol/nostr";
+
+const appSecretKey = crypto.getRandomValues(new Uint8Array(32)); // store this
+const secret = randomHex(16);                                    // new for every attempt
+const handshakeRelay = "wss://nos.lol";                          // a public relay, see below
+
+const link = connectLink({
+  appKey: getPublicKeyHex(appSecretKey),
+  relay: handshakeRelay,
+  secret,
+  name: "My app",
+  url: "https://my-app.example",
+});
+// Show `link` as a QR code. The member scans it in the Ortis app:
+// Einstellungen → Verbundene Apps → App verbinden.
+
+const relay = new RelayClient(handshakeRelay);
+const result = await requestGrant({
+  appSecretKey,
+  secret,
+  relay,
+  wish: { kinds: [1], seconds: 30 * 24 * 3600, name: "My app", url: "https://my-app.example" },
+});
+relay.close();
+
+if (result.status === "granted") {
+  // Store result.member (whose name you write in) and result.grant.until.
+}
+```
+
+The other results are `declined`, `refused` (the member's app did not accept the request), `timeout`, `cancelled`, `bad-answer` and `relay-error`.
+
+**What you may ask for:** kinds below 10000, except profile (0), contacts (3) and account deletion (62), and except kinds the node reserves for itself. At most 366 days. Ask for as little as you need: the member sees the list before deciding.
+
+**Why another relay for the handshake?** A community's relay takes events only from members and from keys they allowed. Your key is not allowed yet, so the handshake needs a relay that is open to everyone. The messages are encrypted; that relay sees which two keys talk, not what they say.
+
+## 4. Post in the member's name
+
+```ts
+import { RelayClient, buildDelegatedEvent } from "@ortis-protocol/nostr";
+
+const node = new RelayClient("wss://relay.roebel.app");
+const event = buildDelegatedEvent(appSecretKey, memberKey, 1, "Hello from my app");
+const answer = await node.publish(event);
+node.close();
+
+if (!answer.ok) console.error(answer.message);
+```
+
+**The first post after a grant can be refused for about five minutes**, because the node reads new grants on a schedule. Wait and try again.
+
+| The relay says | What it means |
+|---|---|
+| `only … members may publish to this relay` | The node does not know your grant: it is new, or the member removed your app |
+| `this app's permission has ended` | The end date has passed, or the member stopped your app. Ask again |
+| `kind not permitted for this app` | The grant does not list this kind |
+| `event time too far from now` | Sign the event when you send it. More than 10 minutes off is refused |
+| `citizens only` | This kind is only for verified citizens |
+| `rate-limited: slow down` | The member's limit is used up. Your app and the member share it |
+
+To delete something your app wrote, publish a delegated event of kind 5 with an `e` tag naming it. You need no extra permission for that.
+
+## 5. Where a post appears
+
+Two things decide this today:
+
+- **The community** is the node you publish to. A post on `wss://relay.roebel.app` belongs to Röbel.
+- **The author** is the member who gave you the key.
+
+A tag for the place inside a community (a town or village) is proposed in [OSP-18](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0018-posts-and-places.md). It is a draft and may change.
+
+## Try it without writing code
+
+[`packages/app-key-demo`](../packages/app-key-demo) is a small page that does steps 3 and 4:
+
+```bash
+pnpm install
+pnpm --filter @ortis-protocol/app-key-demo dev   # http://localhost:8046
+```
+
+Posts you make with it are real and public.
+
+## What does not work yet
+
+- **Posts from other apps do not show in the Ortis app's feed.** They are on the relay and in the index.
+- **There is no test community.** You test against the real Röbel node, and a member of Röbel has to allow your app.
+- **Links do not open the Ortis app** until its next release. Use the QR code, or let the member paste the link.
+- **Organisations cannot give keys to apps.** Only people can.
+- **Calendar events, articles and listings** cannot be written with an app key.
+
+Something missing or wrong? Open an issue in this repository.

@@ -3,11 +3,13 @@ import {
   type NostrEvent,
   RelayClient,
   buildDelegatedEvent,
+  connectLink,
   getPublicKeyHex,
   grantEnd,
   parseAppKeyGrant,
+  randomHex,
+  requestGrant,
 } from "@ortis-protocol/nostr";
-import { type RelayPort, connectLink, randomHex, requestGrant } from "./client";
 
 const APP_NAME = "App key demo";
 const GRANT_KINDS = [1];
@@ -40,10 +42,7 @@ let state = load();
 const save = () => localStorage.setItem(STORE, JSON.stringify(state));
 save();
 
-function port(url: string): RelayPort & { close: () => void } {
-  const client = new RelayClient(url, { timeoutMs: 8000 });
-  return { publish: (e) => client.publish(e), query: (f) => client.query(f as never), close: () => client.close() };
-}
+const connect = (url: string) => new RelayClient(url, { timeoutMs: 8000 });
 
 const day = (unix: number) => new Date(unix * 1000).toLocaleDateString();
 
@@ -90,7 +89,7 @@ async function ask(): Promise<void> {
 
   const signal = { cancelled: false };
   running = signal;
-  const relay = port(relayUrl);
+  const relay = connect(relayUrl);
   const result = await requestGrant({
     appSecretKey: secretKey,
     secret,
@@ -150,7 +149,7 @@ async function post(): Promise<void> {
   save();
   $<HTMLButtonElement>("post").disabled = true;
   status.textContent = "Posting …";
-  const relay = port(relayUrl);
+  const relay = connect(relayUrl);
   try {
     const event = buildDelegatedEvent(hexToBytes(state.secretKey), state.member, 1, text);
     const result = await relay.publish(event);

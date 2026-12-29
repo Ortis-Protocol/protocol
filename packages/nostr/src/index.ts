@@ -120,3 +120,6 @@ export type {
   GrantFailure,
   GrantResult,
 } from "./appkeys";
+
+export { connectLink, randomHex, requestGrant } from "./connect";
+export type { ConnectLinkInput, GrantWish, RelayPort, RequestOptions, RequestResult } from "./connect";

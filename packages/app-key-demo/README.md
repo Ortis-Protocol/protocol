@@ -29,5 +29,5 @@ Open `http://localhost:8046` on a laptop, or `http://<laptop address>:8046` on a
 - **Posts are real.** They are public on the node you post to.
 - The website shown to the member is the page's own address, and only when it is served over https.
 
-`src/client.ts` is the part worth copying into a real app: `connectLink` builds the link, `requestGrant` waits for
-the wallet, asks for the grant and checks the answer.
+The handshake itself is in `@ortis-protocol/nostr`: `connectLink` builds the link, `requestGrant` waits for the
+wallet, asks for the grant and checks the answer. See [Build an app on Ortis](../../docs/build-an-app.md).

@@ -7,7 +7,6 @@
   "scripts": {
     "dev": "esbuild src/main.ts --bundle --format=esm --target=es2022 --outfile=public/app.js --servedir=public --serve=0.0.0.0:8046",
     "build": "esbuild src/main.ts --bundle --format=esm --target=es2022 --minify --outfile=public/app.js",
-    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -17,7 +16,6 @@
   "devDependencies": {
     "@types/node": "^22.7.4",
     "esbuild": "^0.27.7",
-    "tsx": "^4.19.2",
     "typescript": "^5.6.3"
   },
   "license": "MIT"

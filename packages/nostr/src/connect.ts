@@ -1,15 +1,8 @@
-import {
-  type NostrEvent,
-  type AppKeyGrant,
-  buildEvent,
-  getConversationKey,
-  getPublicKeyHex,
-  nip44Decrypt,
-  nip44Encrypt,
-  parseAppKeyGrant,
-  unsignedAppKeyGrant,
-  verifyEvent,
-} from "@ortis-protocol/nostr";
+import { type AppKeyGrant, parseAppKeyGrant, unsignedAppKeyGrant } from "./appkeys";
+import { type NostrEvent, buildEvent, verifyEvent } from "./events";
+import { getPublicKeyHex } from "./keys";
+import { getConversationKey, nip44Decrypt, nip44Encrypt } from "./nip44";
+import type { Filter } from "./relay";
 
 /**
  * The APP side of getting a delegated app key (OSP-16 §7).
@@ -22,9 +15,10 @@ import {
 
 const KIND_REMOTE_SIGNING = 24133;
 
+/** What the handshake needs from a relay. `RelayClient` fits as it is. */
 export interface RelayPort {
   publish: (event: NostrEvent) => Promise<{ ok: boolean; message: string }>;
-  query: (filters: Record<string, unknown>[]) => Promise<NostrEvent[]>;
+  query: (filters: Filter[]) => Promise<NostrEvent[]>;
 }
 
 export interface ConnectLinkInput {

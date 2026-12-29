@@ -9,8 +9,8 @@ import {
   nip44Decrypt,
   nip44Encrypt,
   signEvent,
-} from "@ortis-protocol/nostr";
-import { type RelayPort, connectLink, requestGrant } from "../src/client";
+} from "../src/index";
+import { type RelayPort, connectLink, requestGrant } from "../src/connect";
 
 const NOW = 1_800_000_000;
 const key = (fill: number) => {
