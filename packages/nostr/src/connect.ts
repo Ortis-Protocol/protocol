@@ -1,4 +1,4 @@
-import { type AppKeyGrant, parseAppKeyGrant, unsignedAppKeyGrant } from "./appkeys";
+import { type AppKeyGrant, KIND_APP_KEY_GRANT, grantEnd, parseAppKeyGrant, unsignedAppKeyGrant } from "./appkeys";
 import { type NostrEvent, buildEvent, verifyEvent } from "./events";
 import { getPublicKeyHex } from "./keys";
 import { getConversationKey, nip44Decrypt, nip44Encrypt } from "./nip44";
@@ -19,6 +19,12 @@ const KIND_REMOTE_SIGNING = 24133;
 export interface RelayPort {
   publish: (event: NostrEvent) => Promise<{ ok: boolean; message: string }>;
   query: (filters: Filter[]) => Promise<NostrEvent[]>;
+  /**
+   * Used instead of `query` when present. The handshake messages are of an
+   * ephemeral kind, which a relay need not store: an answer sent between two
+   * queries can be lost, one sent to an open subscription is not.
+   */
+  subscribe?: (filters: Filter[], onEvent: (event: NostrEvent) => void, onClose?: () => void) => Promise<() => void>;
 }
 
 export interface ConnectLinkInput {
@@ -32,6 +38,8 @@ export interface ConnectLinkInput {
 
 export function connectLink(input: ConnectLinkInput): string {
   const parts = [`relay=${encodeURIComponent(input.relay)}`, `secret=${encodeURIComponent(input.secret)}`];
+  // What the app will ask the wallet to do (NIP-46): sign one grant, nothing else.
+  parts.push(`perms=${encodeURIComponent(`sign_event:${KIND_APP_KEY_GRANT}`)}`);
   if (input.name) parts.push(`name=${encodeURIComponent(input.name)}`);
   if (input.url && /^https:\/\//i.test(input.url)) parts.push(`url=${encodeURIComponent(input.url)}`);
   return `nostrconnect://${input.appKey}?${parts.join("&")}`;
@@ -88,79 +96,125 @@ export async function requestGrant(options: RequestOptions): Promise<RequestResu
   let member: string | undefined;
   let requestId = "";
   const deadline = Date.now() + timeoutMs;
+  const inbox = listen(relay, [{ kinds: [KIND_REMOTE_SIGNING], "#p": [appKey], since: startedAt - 30 }]);
 
-  while (Date.now() < deadline) {
-    if (options.signal?.cancelled) return { status: "cancelled" };
-    let events: NostrEvent[];
-    try {
-      events = await relay.query([{ kinds: [KIND_REMOTE_SIGNING], "#p": [appKey], since: startedAt - 30 }]);
-    } catch {
-      events = []; // a dropped connection is retried on the next round
-    }
-    events.sort((a, b) => a.created_at - b.created_at);
+  try {
+    while (Date.now() < deadline) {
+      if (options.signal?.cancelled) return { status: "cancelled" };
+      const events = await inbox.read();
+      events.sort((a, b) => a.created_at - b.created_at);
 
-    for (const event of events) {
-      if (seen.has(event.id)) continue;
-      seen.add(event.id);
-      if (event.kind !== KIND_REMOTE_SIGNING || !verifyEvent(event)) continue;
-      if (!event.tags.some((t) => t[0] === "p" && t[1] === appKey)) continue;
-      if (member && event.pubkey !== member) continue;
+      for (const event of events) {
+        if (seen.has(event.id)) continue;
+        seen.add(event.id);
+        if (event.kind !== KIND_REMOTE_SIGNING || !verifyEvent(event)) continue;
+        if (!event.tags.some((t) => t[0] === "p" && t[1] === appKey)) continue;
+        if (member && event.pubkey !== member) continue;
 
-      let answer: { id?: unknown; result?: unknown; error?: unknown };
-      try {
-        answer = JSON.parse(nip44Decrypt(event.content, getConversationKey(appSecretKey, event.pubkey)));
-      } catch {
-        continue;
-      }
-
-      if (!member) {
-        // Anyone can write to this key. Only the wallet that read the link knows the secret.
-        if (answer.result !== secret) continue;
-        member = event.pubkey;
-        const from = now();
-        const template = unsignedAppKeyGrant(
-          member,
-          { appKey, kinds: wish.kinds, from, until: from + wish.seconds, name: wish.name, url: wish.url },
-          from,
-        );
-        requestId = randomHex(8);
-        const sealed = nip44Encrypt(
-          JSON.stringify({ id: requestId, method: "sign_event", params: [JSON.stringify(template)] }),
-          getConversationKey(appSecretKey, member),
-        );
-        let sent: { ok: boolean; message: string };
+        let answer: { id?: unknown; result?: unknown; error?: unknown };
         try {
-          sent = await relay.publish(buildEvent(appSecretKey, KIND_REMOTE_SIGNING, sealed, { createdAt: now(), tags: [["p", member]] }));
-        } catch (error) {
-          return { status: "relay-error", message: String((error as Error)?.message ?? error) };
+          answer = JSON.parse(nip44Decrypt(event.content, getConversationKey(appSecretKey, event.pubkey)));
+        } catch {
+          continue;
         }
-        if (!sent.ok) return { status: "relay-error", message: sent.message };
-        options.onMember?.(member);
-        continue;
-      }
 
-      if (answer.id !== requestId) continue;
-      if (typeof answer.error === "string") {
-        return answer.error === "declined"
-          ? { status: "declined", member }
-          : { status: "refused", member, reason: answer.error };
-      }
-      if (typeof answer.result !== "string") return { status: "bad-answer", reason: "no-result" };
+        if (!member) {
+          // Anyone can write to this key. Only the wallet that read the link knows the secret.
+          if (answer.result !== secret) continue;
+          member = event.pubkey;
+          const from = now();
+          const template = unsignedAppKeyGrant(
+            member,
+            { appKey, kinds: wish.kinds, from, until: from + wish.seconds, name: wish.name, url: wish.url },
+            from,
+          );
+          requestId = randomHex(8);
+          const sealed = nip44Encrypt(
+            JSON.stringify({ id: requestId, method: "sign_event", params: [JSON.stringify(template)] }),
+            getConversationKey(appSecretKey, member),
+          );
+          let sent: { ok: boolean; message: string };
+          try {
+            sent = await relay.publish(buildEvent(appSecretKey, KIND_REMOTE_SIGNING, sealed, { createdAt: now(), tags: [["p", member]] }));
+          } catch (error) {
+            return { status: "relay-error", message: String((error as Error)?.message ?? error) };
+          }
+          if (!sent.ok) return { status: "relay-error", message: sent.message };
+          options.onMember?.(member);
+          continue;
+        }
 
-      // Never trust the answer: check it is a grant, by this member, for this key.
-      let signed: NostrEvent;
-      try {
-        signed = JSON.parse(answer.result);
-      } catch {
-        return { status: "bad-answer", reason: "not-json" };
+        if (answer.id !== requestId) continue;
+        if (typeof answer.error === "string") {
+          return answer.error === "declined"
+            ? { status: "declined", member }
+            : { status: "refused", member, reason: answer.error };
+        }
+        if (typeof answer.result !== "string") return { status: "bad-answer", reason: "no-result" };
+
+        // Never trust the answer: check it is a grant, by this member, for this key.
+        let signed: NostrEvent;
+        try {
+          signed = JSON.parse(answer.result);
+        } catch {
+          return { status: "bad-answer", reason: "not-json" };
+        }
+        if (signed?.pubkey !== member) return { status: "bad-answer", reason: "wrong-member" };
+        const parsed = parseAppKeyGrant(signed);
+        if (!parsed.valid) return { status: "bad-answer", reason: parsed.reason };
+        if (parsed.grant.appKey !== appKey) return { status: "bad-answer", reason: "other-key" };
+        // A wallet may change what it signs. "granted" means: everything we asked for, usable now.
+        if (!wish.kinds.every((kind) => parsed.grant.kinds.includes(kind))) return { status: "bad-answer", reason: "kinds-missing" };
+        if (grantEnd(parsed.grant) <= now()) return { status: "bad-answer", reason: "already-over" };
+        return { status: "granted", member, grant: parsed.grant, event: signed };
       }
-      if (signed?.pubkey !== member) return { status: "bad-answer", reason: "wrong-member" };
-      const parsed = parseAppKeyGrant(signed);
-      if (!parsed.valid) return { status: "bad-answer", reason: parsed.reason };
-      if (parsed.grant.appKey !== appKey) return { status: "bad-answer", reason: "other-key" };
-      return { status: "granted", member, grant: parsed.grant, event: signed };
+      await Promise.race([sleep(pollMs), inbox.arrival()]);
     }
-    await sleep(pollMs);
+    return { status: "timeout", member };
+  } finally {
+    inbox.stop();
   }
-  return { status: "timeout", member };
+}
+
+/** The app's incoming messages: from one open subscription if the relay port has that, else by asking again. */
+function listen(relay: RelayPort, filters: Filter[]) {
+  let heard: NostrEvent[] = [];
+  let stop: (() => void) | undefined;
+  let wake: (() => void) | undefined;
+
+  return {
+    async read(): Promise<NostrEvent[]> {
+      try {
+        if (!relay.subscribe) return [...(await relay.query(filters))];
+        if (!stop) {
+          let closed = false;
+          const end = await relay.subscribe(
+            filters,
+            (event) => {
+              heard.push(event);
+              wake?.();
+            },
+            () => {
+              closed = true;
+              stop = undefined; // opened again on the next round
+            },
+          );
+          if (!closed) stop = end;
+        }
+      } catch {
+        // a dropped connection is retried on the next round
+      }
+      const events = heard;
+      heard = [];
+      return events;
+    },
+    /** Resolves as soon as something new is heard. */
+    arrival(): Promise<void> {
+      return new Promise((resolve) => {
+        wake = resolve;
+        if (heard.length > 0) resolve();
+      });
+    },
+    stop: () => stop?.(),
+  };
 }

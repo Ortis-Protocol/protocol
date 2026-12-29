@@ -57,7 +57,7 @@ To delete that post later, build another delegated event of kind `5` with the ta
 | Function | Does |
 |---|---|
 | `connectLink({ appKey, relay, secret, name?, url? })` | Makes the link the member opens or scans |
-| `requestGrant({ appSecretKey, secret, relay, wish, … })` | Waits for the member's answer. Returns an object with `status` |
+| `requestGrant({ appSecretKey, secret, relay, wish, … })` | Waits for the member's answer. Returns an object with `status`. `granted` means that every kind you asked for is allowed and the grant has not ended |
 | `randomHex(bytes)` | A random secret for the link |
 
 **App keys and grants**
@@ -106,9 +106,10 @@ relay.close();
 |---|---|
 | `publish(event)` | Returns `{ ok, message }`. A refusal by the relay is **not** an exception, so check `ok`. Throws if there is no connection |
 | `query(filters)` | Collects events until the relay is done. If time runs out, it returns **what has arrived so far**, without an error |
+| `subscribe(filters, onEvent, onClose?)` | Stays open and calls `onEvent` for each event, stored ones first, then new ones as they arrive. Returns a function that ends it. It does not reconnect by itself: `onClose` tells you when it ended |
 | `close()` | Closes the connection. Without it, a Node script does not end |
 
-There is no subscription for live updates yet. On a system without a built-in `WebSocket`, such as Node 20, pass `webSocketFactory`.
+On a system without a built-in `WebSocket`, such as Node 20, pass `webSocketFactory`.
 
 ## Keep keys safe
 
