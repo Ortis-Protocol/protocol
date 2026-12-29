@@ -1676,3 +1676,14 @@ test("the orgtools dataset renders with the web address its events link to (OSP-
   assert.match(compose, /PUBLIC_BASE_URL: "https:\/\/www\.roebel\.app"/);
   assert.doesNotMatch(renderComposeYml(services({ datasets: ["orgs", "orgtools"] })), /PUBLIC_BASE_URL/);
 });
+
+test("every service has a log size limit, so no container can fill the disk", () => {
+  for (const m of [roebel, testnode]) {
+    const compose = renderComposeYml(m);
+    const block = compose.slice(compose.indexOf("\nservices:\n") + 11, compose.indexOf("\nvolumes:\n"));
+    const services = block.match(/^  [a-z0-9_-]+:/gm) ?? [];
+    const limits = block.match(/^    logging: \{ driver: json-file, options: \{ max-size: "20m", max-file: "3" \} \}$/gm) ?? [];
+    assert.ok(services.length > 3);
+    assert.equal(limits.length, services.length);
+  }
+});
