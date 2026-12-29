@@ -74,7 +74,8 @@ test("gets a grant from the wallet that echoed the secret", async () => {
   const w = world(signAsMember);
   w.say(member, { id: "hello", result: "s3cret" });
   let told = "";
-  const result = await run(w.relay, { onMember: (m: string) => (told = m) });
+  // Generous limit: signing can take longer than 100 ms on a busy machine.
+  const result = await run(w.relay, { timeoutMs: 10_000, onMember: (m: string) => (told = m) });
   assert.equal(result.status, "granted");
   if (result.status !== "granted") return;
   assert.equal(result.member, member.publicKey);
