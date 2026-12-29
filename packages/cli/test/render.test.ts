@@ -1668,3 +1668,11 @@ test("the test-node fixture's buzz block renders end to end (line B rides the sa
   // The plan names the workspace step.
   assert.ok(bundle.plan.some((s) => s.id === "buzz"));
 });
+
+test("the orgtools dataset renders with the web address its events link to (OSP-17)", () => {
+  const services = (publisher: object) => ({ ...roebel, services: { ...roebel.services, publisher } }) as typeof roebel;
+  const compose = renderComposeYml(services({ datasets: ["orgs", "orgtools"], publicBase: "https://www.roebel.app" }));
+  assert.match(compose, /PUBLISH_DATASETS: "orgs,orgtools"/);
+  assert.match(compose, /PUBLIC_BASE_URL: "https:\/\/www\.roebel\.app"/);
+  assert.doesNotMatch(renderComposeYml(services({ datasets: ["orgs", "orgtools"] })), /PUBLIC_BASE_URL/);
+});

@@ -389,7 +389,7 @@ const Services = z.object({
    */
   publisher: z
     .object({
-      datasets: z.array(z.enum(["events", "cinema", "orgs", "articles", "marketplace", "deals", "news", "businesses", "notices", "menus", "proposals", "forum", "vorhaben"])).min(1),
+      datasets: z.array(z.enum(["events", "cinema", "orgs", "articles", "marketplace", "deals", "news", "businesses", "notices", "menus", "proposals", "forum", "vorhaben", "orgtools"])).min(1),
       intervalSeconds: z.number().int().positive().optional(),
       /**
        * The reverse direction: posts and interactions signed by bound citizens
@@ -397,6 +397,11 @@ const Services = z.object({
        * makes multi-client true rather than half-true.
        */
       backfeed: z.boolean().optional(),
+      /**
+       * Public https base of the node's web app. `orgtools` events (OSP-17) use it
+       * to link to the join route and the campaign page; without it they carry no links.
+       */
+      publicBase: z.string().url().startsWith("https://").optional(),
     })
     .optional(),
   /**
