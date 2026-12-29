@@ -34,7 +34,7 @@ Node software:
 
 ## Documentation
 
-As a website: [ortis-docs.vercel.app](https://ortis-docs.vercel.app). AI agents can read [everything in one file](https://ortis-docs.vercel.app/llms-full.txt).
+As a website: [docs.ortis.app](https://docs.ortis.app). AI agents can read [everything in one file](https://docs.ortis.app/llms-full.txt).
 
 | Page | For |
 |---|---|

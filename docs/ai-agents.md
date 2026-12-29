@@ -58,7 +58,7 @@ This page has two parts: rules and facts for an AI agent that works with the pro
 
 ## Give these docs to your AI assistant
 
-All pages in one file: [llms-full.txt](https://ortis-docs.vercel.app/llms-full.txt). If your assistant can open links, that one address is enough.
+All pages in one file: [llms-full.txt](https://docs.ortis.app/llms-full.txt). If your assistant can open links, that one address is enough.
 
 Paste this into Claude, ChatGPT, Cursor or another assistant, and replace the last line:
 
