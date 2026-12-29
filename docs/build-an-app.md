@@ -120,12 +120,18 @@ To delete something your app wrote, publish a delegated event of kind 5 with an 
 
 ## 5. Where a post appears
 
-Two things decide this today:
+The Ortis app shows your post in its feed within about four minutes, under the member's name, with "über <your app>" next to it. The name comes from the grant. Your app decides these things:
 
-- **The community** is the node you publish to. A post on `wss://relay.roebel.app` belongs to Röbel.
-- **The author** is the member who gave you the key.
+| What | How |
+|---|---|
+| Community | The node you publish to. A post on `wss://relay.roebel.app` belongs to Röbel |
+| Place in the community | Two tags: `["L", "de.ags"]` and `["l", "13071124", "de.ags"]`, with the official number of the municipality. Without them the post belongs to the node's home place |
+| Topic | `["t", "lost-and-found"]` or `["t", "help-wanted"]` |
+| Pictures | An `imeta` tag, and only for files in the node's own media store. Any other address stays in the text as a link |
 
-A tag for the place inside a community (a town or village) is proposed in [OSP-18](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0018-posts-and-places.md). It is a draft and may change.
+The Ortis app applies its own rules too: text is cut at 500 characters, visitors can post twice a day, and every post is moderated. A reply (a post with an `e` tag) is not shown in the feed. When the member deletes the post or removes your app, the post disappears from the feed.
+
+The rules are in [OSP-18](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0018-posts-and-places.md). It is a draft and may change.
 
 ## Try it without writing code
 
@@ -144,7 +150,8 @@ Posts you make with it are real and public.
 
 ## What does not work yet
 
-- **Posts from other apps do not show in the Ortis app's feed.** They are on the relay and in the index.
+- **Replies from other apps do not show in the Ortis app.** They are on the relay and in the index.
+- **There is no way to upload a picture** to the node's media store from an app yet.
 - **There is no test community.** You test against the real Röbel node, and a member of Röbel has to allow your app.
 - **Links do not open the Ortis app** until its next release. Use the QR code, or let the member paste the link.
 - **Organisations cannot give keys to apps.** Only people can.
