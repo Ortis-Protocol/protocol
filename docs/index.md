@@ -28,4 +28,4 @@ curl "https://index.roebel.app/events?kinds=1&limit=3"
 
 ## How finished is this?
 
-It is early. One community runs on the protocol. The libraries are at version 0.x and will change. Seven of the twenty specs are only sketches. Where something does not work yet, these docs say so.
+It is early. One community runs on the protocol. The libraries are at version 0.x and will change. Eight of the twenty specs are only sketches. Where something does not work yet, these docs say so.
