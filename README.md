@@ -32,9 +32,18 @@ Node software:
 | `@ortis-protocol/router` | Routes AI requests between engines by sensitivity and cost |
 | `@ortis-protocol/agent-watcher` | Runs a node's mention-answering agent |
 
-## Build an app
+## Documentation
 
-Start with [Build an app on Ortis](docs/build-an-app.md): read a community's record, ask a member for a key, post in their name.
+| Page | For |
+|---|---|
+| [What is the Ortis Protocol?](docs/what-is-ortis.md) | Everyone. No technical knowledge needed |
+| [What is an OSP?](docs/what-is-an-osp.md) | How the rules are written down |
+| [Build an app](docs/build-an-app.md) | Read a community's record, ask a member for a key, post in their name |
+| [Read over HTTP](docs/read-over-http.md) | Any language, without a library |
+| [For AI agents](docs/ai-agents.md) | AI agents, and people who use or build one |
+| [Glossary](docs/glossary.md) | Looking up a word |
+
+Working on this repository with an AI agent? It should read [AGENTS.md](AGENTS.md).
 
 ## Develop
 

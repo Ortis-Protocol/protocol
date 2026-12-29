@@ -1,7 +1,7 @@
 {
   "name": "@ortis-protocol/record-client",
   "version": "0.2.0",
-  "description": "Netizen record-client — dependency-free HTTP client for a node's public index API (events, manifest, media). The reference implementation of CONSUMING_THE_RECORD.md.",
+  "description": "Read a community's public record on the Ortis Protocol: posts, events, news, menus, listings. No key, no dependencies.",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",

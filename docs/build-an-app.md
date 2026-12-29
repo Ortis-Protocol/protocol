@@ -2,7 +2,7 @@
 
 This guide takes you from nothing to an app that reads a community's public record and posts in a member's name. You need no approval and no API key: the record is public, and the member decides what your app may write.
 
-You need Node 22 or newer, or any modern browser.
+You need Node 22 or newer, or any modern browser. New to the words used here? See [What is the Ortis Protocol?](what-is-ortis.md) and the [glossary](glossary.md). If an AI assistant writes the code, give it the [page for AI agents](ai-agents.md) too.
 
 > **Early days.** One community runs on the protocol so far: Röbel/Müritz in Germany. The libraries are 0.x and will change. Things that do not work yet are listed at the [end](#what-does-not-work-yet).
 
@@ -21,18 +21,20 @@ For Röbel, the relay is `wss://relay.roebel.app` and the index is `https://inde
 npm install @ortis-protocol/nostr @ortis-protocol/record-client
 ```
 
-App keys need version 0.2.0 or newer of both packages.
+App keys need version 0.2.0 or newer of both packages. Check what you got with `npm ls @ortis-protocol/nostr`.
 
 ## 2. Read the record
 
 Reading needs no key and no sign-in.
 
 ```ts
+import { authorOf } from "@ortis-protocol/nostr";
 import { RecordClient } from "@ortis-protocol/record-client";
 
 const record = new RecordClient("https://index.roebel.app");
 
 const posts = await record.events({ kinds: [1], limit: 20 });
+const memberKey = authorOf(posts[0]); // the person's public key, 64 hex characters
 const oneMember = await record.events({ kinds: [1], member: [memberKey] });
 ```
 
@@ -49,7 +51,7 @@ To show a post's author, use `authorOf(event)` from `@ortis-protocol/nostr`. For
 | 31922, 31923 | Calendar event |
 | 30023 | Article |
 
-All filters and endpoints are in [OSP-4](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0004-node-api.md).
+There are ready-made lists for posts, events, news and more in [`record-client`](reference/record-client.md). In another language, [read over HTTP](read-over-http.md). All filters and endpoints are in [OSP-4](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0004-node-api.md).
 
 ## 3. Ask a member for a key
 
@@ -120,7 +122,7 @@ To delete something your app wrote, publish a delegated event of kind 5 with an 
 
 ## 5. Where a post appears
 
-The Ortis app shows your post in its feed within about four minutes, under the member's name, with "über <your app>" next to it. The name comes from the grant. Your app decides these things:
+The Ortis app shows your post in its feed within about four minutes, under the member's name, with "über My app" next to it ("über" is German for "via"). The name comes from the grant. Your app decides these things:
 
 | What | How |
 |---|---|
@@ -129,13 +131,23 @@ The Ortis app shows your post in its feed within about four minutes, under the m
 | Topic | `["t", "lost-and-found"]` or `["t", "help-wanted"]` |
 | Pictures | An `imeta` tag, and only for files in the node's own media store. Any other address stays in the text as a link |
 
-The Ortis app applies its own rules too: text is cut at 500 characters, visitors can post twice a day, and every post is moderated. A reply (a post with an `e` tag) is not shown in the feed. When the member deletes the post or removes your app, the post disappears from the feed.
+The Ortis app applies its own rules too:
+
+- Text is cut at 500 characters.
+- Visitors, meaning members who are not verified citizens, can post twice a day.
+- A member can post at most three times in 24 hours in towns other than their own.
+- An automatic check may hide a post that breaks the community's rules.
+- A reply (a post with an `e` tag) is not shown in the feed.
+
+A post that is over a limit is refused for the feed for good. It does not appear later, although it stays in the public record.
+
+The member can see everything your app wrote in the Ortis app, under "Verbundene Apps", and delete single posts there. When a post is deleted, or the member removes your app, it disappears from the feed within a few minutes.
 
 The rules are in [OSP-18](https://github.com/Ortis-Protocol/osps/blob/main/osps/osp-0018-posts-and-places.md). It is a draft and may change.
 
 ## Try it without writing code
 
-[`packages/app-key-demo`](../packages/app-key-demo) is a small page that does steps 3 and 4:
+[`packages/app-key-demo`](https://github.com/Ortis-Protocol/protocol/tree/main/packages/app-key-demo) is a small page that does steps 3 and 4:
 
 ```bash
 pnpm install
