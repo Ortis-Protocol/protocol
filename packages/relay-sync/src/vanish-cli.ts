@@ -38,6 +38,7 @@ import {
   isHex64,
   removedAppKeys,
   parseVanishRequest,
+  sealedIdsFor,
   vanishSettled,
   referencedIds,
   type NostrEvent,
@@ -130,6 +131,15 @@ async function scanStore(
           const appKeys = grants.map((g) => g.tags?.find((t) => t[0] === "d")?.[1]).filter(isHex64);
           const ids = await delegatedBy([...new Set(appKeys)], req.pubkey, req.until);
           if (ids.length) for (const s of stores) work.push({ op: "ids", store: s, ids });
+          // OSP-20 §5: what was sealed FOR the member goes too.
+          const sealed = sealedIdsFor(
+            (await client.query([{ kinds: [1059], "#p": [req.pubkey], limit: 5000 }])) as NostrEvent[],
+            req.pubkey,
+            req.until,
+          );
+          for (let i = 0; i < sealed.length; i += 200) {
+            for (const s of stores) work.push({ op: "ids", store: s, ids: sealed.slice(i, i + 200) });
+          }
           work.push(...authorWork(req.pubkey, req.until, hasMirror));
           log(`vanish request ${evt.id.slice(0, 8)}… on ${store}: purge author ${req.pubkey.slice(0, 8)}… until ${req.until}`);
         }

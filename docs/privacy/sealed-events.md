@@ -90,18 +90,23 @@ Three things to know:
 
 A group is a key that several people hold. There is nothing else to it: sealing for the group's key is sealing for all of them.
 
-**Create the group and hand out its key.** Whoever runs the group does this once, and once per new member:
+**Create the group, announce it and hand out its key.** Whoever runs the group does this once, and the hand-out once per new member:
 
 ```ts
-import { createGroupKey, shareGroupKey } from "@ortis-protocol/nostr";
+import { buildGroupInboxEvent, createGroupKey, shareGroupKey } from "@ortis-protocol/nostr";
 
 const group = createGroupKey(); // { secretKey, publicKey }
+
+// Tell the relay that this key may receive sealed events. It can take a few minutes to count.
+await relay.publish(buildGroupInboxEvent(adminSecretKey, group.publicKey));
 
 for (const member of memberKeys) {
   const share = shareGroupKey(adminSecretKey, member, group, { name: "Vorstand" });
   await relay.publish(share);
 }
 ```
+
+The announcement is public: it says that this key runs a group, and nothing about who is in it. It has to be signed by a key the relay knows, a member's or an organisation's.
 
 Each `share` is itself a sealed event that only that member can open. The list of members never appears anywhere.
 
@@ -139,6 +144,8 @@ Every member opens the post with the group's secret key and sees the real author
 
 ```ts
 const next = createGroupKey();
+await relay.publish(buildGroupInboxEvent(adminSecretKey, next.publicKey));
+await relay.publish(buildGroupInboxEvent(adminSecretKey, group.publicKey, { closed: true }));
 for (const member of remainingMembers) {
   await relay.publish(shareGroupKey(adminSecretKey, member, next, { name: "Vorstand", previous: group.publicKey }));
 }
@@ -146,7 +153,7 @@ for (const member of remainingMembers) {
 
 From then on members post to `next.publicKey`. Keep the old key to read old posts. The person who left can still read what was written before, and nothing after.
 
-**The relay has to know the group.** A relay accepts a sealed event only when its reader is a member or a group the node has listed. A group's key is not a member, so the node's operator adds the group's public key to the list of group inboxes. There is no way yet for a group to register itself.
+**Do all of this for the member.** Your app runs these steps in the background. A club's admin taps "open a members' area", a member taps "join". Nobody should ever see a key.
 
 ## Check before you publish
 
@@ -176,15 +183,16 @@ An empty list means nothing was found. It does not mean the text is harmless: `f
 
 ## Rules for your app
 
-1. Sign the gift wrap with the one-time key the library makes. Never with a member's key: that would show everyone who writes to whom.
-2. Never store or log the opened message on a server. It was meant for the reader's device.
-3. Show a member what is public before it becomes public, and never pre-select the public option.
-4. Tell the member that a reader can pass a message on. Encryption protects the way there, not the reader's discretion.
+1. **Privacy costs the member nothing.** No key to copy, no setting to switch on, no extra step, no waiting. If the private way and the public way give the same result, take the private one without asking.
+2. Sign the gift wrap with the one-time key the library makes. Never with a member's key: that would show everyone who writes to whom.
+3. Never store or log the opened message on a server. It was meant for the reader's device.
+4. Ask only for a real decision: show a member what becomes public before it does, and never pre-select the public option.
+5. Tell the member that a reader can pass a message on. Encryption protects the way there, not the reader's discretion.
 
 ## What does not work yet
 
 - The Röbel relay does not take sealed events from one-time keys yet.
-- A group cannot register its own inbox. The node's operator lists it.
+- Group announcements are not switched on at the Röbel relay yet either.
 - The relay lets anyone ask how many sealed events a key has received, and when they arrived. The content stays unreadable.
 - There is no forward secrecy. Whoever gets a reader's secret key later can open everything that was ever sealed for it. For a chat that needs more, use a messaging protocol made for it.
 - A message can hold about 14 000 bytes of text: that many plain letters, fewer when the text has umlauts or emoji, which take two to four bytes each. The relay's limit for a sealed event is 32 768 bytes, and two layers of encryption double the size.
@@ -198,6 +206,7 @@ An empty list means nothing was found. It does not mean the text is harmless: `f
 | `createGroupKey()` | Makes a group's key |
 | `shareGroupKey(adminSecretKey, member, group, { name?, previous? })` | Hands the group's key to one member, sealed |
 | `readGroupKey(secretKey, wrap)` | Reads a key somebody shared with you, or `null` |
+| `buildGroupInboxEvent(secretKey, groupPublicKey, { closed? })` | Announces a group to the relay, or closes it |
 | `findLeaks(event)` | Lists what a public event should not carry |
 | `visibilityOf(event)`, `isRestrictedKind(kind)` | Whether a kind is readable by named readers only |
 

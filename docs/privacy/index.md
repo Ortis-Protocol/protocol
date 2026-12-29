@@ -21,6 +21,10 @@ Two rules decide the class:
 1. **A person is private until they speak.** What you publish under your own name is public because you chose that. What others know about you is never published for you.
 2. **An organisation is public.** A club, a shop or a town office acts in the open. The people behind it are covered by rule 1.
 
+And one rule decides how it reaches people:
+
+3. **Privacy costs the member nothing.** No key to write down, no setting to find, no extra tap. A protection that gets in the way is switched off or drives people to another app, and then it protects nobody. Everything on these pages is meant to happen in the background.
+
 ## What is public and what is not
 
 | Public, readable by anyone | Sealed, readable by named readers | Off the record |
@@ -36,6 +40,21 @@ Two rules decide the class:
 | Payments between accounts |  | Direct messages |
 
 Two entries in the first column surprise people, so they are said plainly on the page about [limits](limits.md): payments are public for anyone who knows your account, and everything you post carries the same key, in every app.
+
+## What a member notices
+
+Almost nothing, and that is the point.
+
+| A member does | What happens without them noticing |
+|---|---|
+| Signs in | Two separate identities are created, and the link between them is stored only on the node |
+| Votes with one tap | The ballot is encrypted on the phone before it leaves |
+| Mutes someone | The list is encrypted to the member's own key and follows them to any app |
+| Writes in a club's members' area | The post is sealed for the group's key and sent as fast as a public one |
+| Joins a club | The club's key arrives in the background. The member sees "only members can read this" |
+| Allows an app to post | The app gets a limited key of its own, never the member's |
+
+A member is asked only when there is a real decision: making something public that was not, or giving an app permission.
 
 ## How it is achieved, in six sentences
 

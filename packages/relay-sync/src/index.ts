@@ -32,3 +32,5 @@ export type {
 
 export { grantRemovals, parseAppKeys, renderAppKeys, resolveAppKeys, syncAppKeys, writeAppKeys } from "./appkeys.js";
 export type { AppKeyEntry, AppKeyResolution } from "./appkeys.js";
+export { MAX_INBOXES_PER_OWNER, renderInboxes, resolveInboxes, syncInboxes, writeInboxes } from "./inboxes.js";
+export type { InboxResolution } from "./inboxes.js";

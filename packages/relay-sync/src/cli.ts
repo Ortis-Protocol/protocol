@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { RelayClient } from "@ortis-protocol/nostr";
 import { parseAllowList } from "./allowlist.js";
 import { syncAppKeys } from "./appkeys.js";
+import { syncInboxes } from "./inboxes.js";
 import { createGnosisVerifier } from "./chain.js";
 import { createSupabaseRegistry } from "./registry.js";
 import { assertDistinctPaths, syncAllowList } from "./sync.js";
@@ -64,6 +65,8 @@ async function main(): Promise<void> {
   // because a grant only counts while its member is on that list.
   const relayWs = process.env.RELAY_WS ?? "";
   const appKeysPath = process.env.APPKEYS_PATH ?? "/etc/strfry/appkeys.txt";
+  // Group inboxes (OSP-20): announced on the relay by members and organisations.
+  const inboxesPath = process.env.INBOXES_PATH ?? "/etc/strfry/inboxes.txt";
   const reservedKinds = (process.env.RESERVED_KINDS ?? "")
     .split(",")
     .map((k) => Number(k.trim()))
@@ -81,6 +84,21 @@ async function main(): Promise<void> {
         log: (message) => console.log(`[${startedAt}] ${message}`),
       });
       if (result.changed) console.log(`[${startedAt}] wrote ${result.listed} app key(s) to ${appKeysPath}`);
+      // Its own try: a failure here must not look like a failed app key pass.
+      try {
+        const inboxes = await syncInboxes({
+          query: (filters) => client.query(filters as never),
+          members,
+          inboxesPath,
+          log: (message) => console.log(`[${startedAt}] ${message}`),
+        });
+        if (inboxes.changed) console.log(`[${startedAt}] wrote ${inboxes.listed} group inbox(es) to ${inboxesPath}`);
+      } catch (error) {
+        console.error(
+          `[${startedAt}] group inbox pass FAILED — list left unchanged:`,
+          error instanceof Error ? error.message : error,
+        );
+      }
     } catch (error) {
       // Fail closed like the member list: leave the file as it was.
       console.error(

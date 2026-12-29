@@ -9,8 +9,11 @@ import {
   KIND_GROUP_KEY,
   KIND_SEAL,
   SEALED_TIME_SPREAD_SECONDS,
+  KIND_GROUP_INBOX,
+  buildGroupInboxEvent,
   createGroupKey,
   openSealed,
+  parseGroupInbox,
   readGroupKey,
   sealFor,
   shareGroupKey,
@@ -157,4 +160,23 @@ test("an ordinary sealed event is not a group key, and a share must carry the ke
   const other = createGroupKey();
   const fake = sealFor(anna, BEN, { kind: KIND_GROUP_KEY, content: "0".repeat(63) + "7", tags: [["group", other.publicKey]] }, { now: NOW });
   assert.equal(readGroupKey(ben, fake), null);
+});
+
+test("a group inbox is announced, read back and closed", () => {
+  const group = createGroupKey();
+  const open = buildGroupInboxEvent(anna, group.publicKey, { createdAt: NOW });
+  assert.equal(open.kind, KIND_GROUP_INBOX);
+  assert.equal(open.content, "");
+  assert.deepEqual(parseGroupInbox(open), { owner: ANNA, group: group.publicKey, open: true });
+  const closed = buildGroupInboxEvent(anna, group.publicKey, { closed: true, createdAt: NOW + 1 });
+  assert.equal(parseGroupInbox(closed)?.open, false);
+});
+
+test("a changed or malformed announcement is not one", () => {
+  const group = createGroupKey();
+  const open = buildGroupInboxEvent(anna, group.publicKey, { createdAt: NOW });
+  assert.equal(parseGroupInbox({ ...open, tags: [["d", BEN], ["status", "open"]] }), null);
+  assert.equal(parseGroupInbox(buildEvent(anna, KIND_GROUP_INBOX, "", { tags: [["d", "x"], ["status", "open"]] })), null);
+  assert.equal(parseGroupInbox(buildEvent(anna, KIND_GROUP_INBOX, "", { tags: [["d", group.publicKey]] })), null);
+  assert.equal(parseGroupInbox(buildEvent(anna, 1, "hi")), null);
 });

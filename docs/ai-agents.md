@@ -31,6 +31,7 @@ This page has two parts: rules and facts for an AI agent that works with the pro
 5. **Say what you do not know.** Do not invent endpoints, kinds, tags or functions. If it is not in these docs, the manifest or an OSP, it probably does not exist.
 6. **Do not build profiles of people.** The posts are public, but they belong to real people in a small town. Collect only what the task needs.
 7. **Keep private things private.** Never publish, log or pass on what you opened from a sealed event. Never put a member's account address, email address or secret key into a public event, and never state which account belongs to which key. Run `findLeaks(event)` before you publish. [Privacy](privacy/index.md) says what belongs where.
+8. **Do not make privacy the user's job.** Never ask a person to copy a key, pick a privacy setting or take an extra step to be protected. Use the private way by default and ask only when something becomes public.
 
 **Choose the way**
 

@@ -94,6 +94,7 @@ if (opened.ok) console.log(opened.author, opened.event.content);
 | `createGroupKey()` | Makes a group's key: `{ secretKey, publicKey }` |
 | `shareGroupKey(adminSecretKey, member, group, { name?, previous? })` | Hands the group's key to one member, as a sealed event |
 | `readGroupKey(secretKey, wrap)` | Reads a group key somebody shared with you, or `null`. Check `from` before you trust it |
+| `buildGroupInboxEvent(secretKey, groupPublicKey, { closed? })` | Announces a group to the relay so it can receive sealed events, or closes it |
 | `findLeaks(event)` | Lists what a public event should not carry: a secret key, an account link, an address, an email address |
 | `visibilityOf(event)`, `isRestrictedKind(kind)` | Whether a kind is readable by named readers only |
 

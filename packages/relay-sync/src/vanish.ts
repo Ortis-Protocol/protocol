@@ -158,6 +158,23 @@ export function delegatedIds(events: readonly NostrEvent[], member: string, unti
     .map((e) => e.id);
 }
 
+/**
+ * OSP-20 section 5: sealed events (kind 1059) addressed to `reader`, up to
+ * `until`. They are signed by one-time keys, so the author purge misses them;
+ * what a vanished member received should not stay behind either. Only wraps
+ * with exactly one p tag naming the reader: a wrap is for one reader, and
+ * anything else is not ours to judge.
+ */
+export function sealedIdsFor(events: readonly NostrEvent[], reader: string, until: number): string[] {
+  return events
+    .filter((e) => e.kind === 1059 && isHex64(e.id) && e.created_at <= until)
+    .filter((e) => {
+      const p = (e.tags ?? []).filter((t) => Array.isArray(t) && t[0] === "p");
+      return p.length === 1 && p[0][1] === reader;
+    })
+    .map((e) => e.id);
+}
+
 /** One queue line. Space-separated, fixed shape — the sh executor re-validates. */
 export function encodeWork(w: VanishWork): string {
   if (w.op === "author") {

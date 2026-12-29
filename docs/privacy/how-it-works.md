@@ -2,6 +2,8 @@
 
 The [overview](index.md) says what is private. This page says how, one mechanism at a time, and names the spec behind each. None of them depends on trusting a company's promise: each is either mathematics, or a rule that anyone can check a node against.
 
+One rule stands above all of them: **privacy must cost the member nothing.** A person who has to manage keys or work through settings to be protected will not be protected, and may not use the app at all. So each mechanism below runs in the background. The member sees a normal app.
+
 ## 1. Deciding before writing
 
 A relay gives every entry to anyone who asks, and nobody can collect the copies again. Deleting therefore cannot be the protection.
@@ -106,6 +108,8 @@ A group is a key that several people hold. Whatever is sealed for the group's ke
 - When someone leaves, the club makes a new key and hands it to those who stay. The person who left can still read the old posts and none of the new ones.
 
 The member list of the group never appears on the relay. Outsiders learn that a group exists and how often something is posted there, and not who is in it or how many they are.
+
+None of this is visible to a member. Opening a members' area is one action for the club, joining is one for the member, and the app makes, hands out and replaces the keys itself.
 
 Spec: OSP-20, section 4.4.
 

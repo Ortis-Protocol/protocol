@@ -126,11 +126,14 @@ export type { ConnectLinkInput, GrantWish, RelayPort, RequestOptions, RequestRes
 
 export {
   KIND_GIFT_WRAP,
+  KIND_GROUP_INBOX,
   KIND_GROUP_KEY,
   KIND_SEAL,
   SEALED_TIME_SPREAD_SECONDS,
+  buildGroupInboxEvent,
   createGroupKey,
   openSealed,
+  parseGroupInbox,
   readGroupKey,
   sealFor,
   shareGroupKey,

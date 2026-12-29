@@ -364,3 +364,23 @@ test("the wrapper passes the inbox list; the bundle ships it and keeps it on dep
   assert.ok(renderBundle(roebel).files["strfry-policy/inboxes.txt"]);
   assert.ok(RSYNC_DELETE_EXCLUDES.includes("--exclude=strfry-policy/inboxes.txt"));
 });
+
+test("all sealed events together have a limit, whoever they are for", () => {
+  // 301 readers, one sealed event each: no reader is near their own limit.
+  const dir = mkdtempSync(join(tmpdir(), "policy-total-"));
+  const readers = Array.from({ length: 301 }, (_, i) => (0x100000 + i).toString(16).padStart(64, "0"));
+  writeFileSync(join(dir, "policy.awk"), renderNostrPolicyAwk(roebel));
+  writeFileSync(join(dir, "members.txt"), readers.join("\n") + "\n");
+  const input = readers.map((r) => wrap([r])).join("\n") + "\n";
+  const r = spawnSync("/usr/bin/awk", ["-v", `MEMBERS=${join(dir, "members.txt")}`, "-v", `CITIZENS=${join(dir, "none")}`, "-v", `AUTHORITIES=${join(dir, "none")}`, "-v", `APPKEYS=${join(dir, "none")}`, "-v", `INBOXES=${join(dir, "none")}`, "-f", join(dir, "policy.awk")], { input, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const out = r.stdout.trim().split("\n").map((l) => JSON.parse(l));
+  assert.ok(out.slice(0, 300).every((o) => o.action === "accept"));
+  assert.equal(out[300].action, "reject");
+  assert.match(out[300].msg, /^rate-limited: /);
+});
+
+test("a member announces a group inbox (kind 32150)", () => {
+  assert.equal(one(line(MEMBER, 32150)).action, "accept");
+  assert.equal(one(line(STRANGER, 32150)).action, "reject");
+});

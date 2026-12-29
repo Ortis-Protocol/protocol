@@ -267,3 +267,46 @@ export function readGroupKey(memberSecretKey: Uint8Array, wrap: NostrEvent): Gro
     previous: previous && isNostrPubkey(previous) ? previous : undefined,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Group inboxes (OSP-20, section 4.4)
+// ---------------------------------------------------------------------------
+
+/**
+ * A relay takes a sealed event only when it knows the reader. A group's key is
+ * not a member, so whoever runs the group announces it: an addressable event,
+ * one per group key, signed by a member's or an organisation's key.
+ *
+ * The announcement is public. It says that this key runs a group and nothing
+ * about who is in it.
+ */
+export const KIND_GROUP_INBOX = 32150;
+
+/** Announce a group inbox, or close one with `closed: true`. */
+export function buildGroupInboxEvent(
+  secretKey: Uint8Array,
+  groupPublicKey: string,
+  options: { closed?: boolean; createdAt?: number } = {},
+): NostrEvent {
+  const group = assertPubkey(groupPublicKey, "group");
+  return signEvent(
+    {
+      pubkey: getPublicKeyHex(secretKey),
+      created_at: options.createdAt ?? unixNow(),
+      kind: KIND_GROUP_INBOX,
+      tags: [["d", group], ["status", options.closed ? "closed" : "open"]],
+      content: "",
+    },
+    secretKey,
+  );
+}
+
+/** Read an announcement. `null` when the event is not a valid one. Checks the signature. */
+export function parseGroupInbox(event: NostrEvent): { owner: string; group: string; open: boolean } | null {
+  if (!event || event.kind !== KIND_GROUP_INBOX || !verifyEvent(event)) return null;
+  const d = event.tags.filter((t) => t[0] === "d");
+  const status = event.tags.filter((t) => t[0] === "status");
+  if (d.length !== 1 || !isNostrPubkey(d[0][1] ?? "")) return null;
+  if (status.length !== 1 || (status[0][1] !== "open" && status[0][1] !== "closed")) return null;
+  return { owner: event.pubkey, group: d[0][1], open: status[0][1] === "open" };
+}
