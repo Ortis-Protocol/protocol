@@ -34,6 +34,8 @@ Node software:
 
 ## Documentation
 
+As a website: [ortis-docs.vercel.app](https://ortis-docs.vercel.app). AI agents can read [everything in one file](https://ortis-docs.vercel.app/llms-full.txt).
+
 | Page | For |
 |---|---|
 | [What is the Ortis Protocol?](docs/what-is-ortis.md) | Everyone. No technical knowledge needed |
