@@ -50,3 +50,20 @@ test("the executor re-validates and never trusts the queue", () => {
   // line can never wedge the queue.
   assert.ok(sh.includes('>> "$DONE"'));
 });
+
+test("bootstrap hands the queue volume to the executor's user before the stack starts", () => {
+  // Root-owned, the executor could not write done.log: node #1 queued deletion
+  // requests from September to December 2026 and executed none of them.
+  const sh = renderBundle(m).files["bootstrap.sh"]!;
+  const chown = sh.indexOf("chown -R 1000:1000 /vanish");
+  assert.ok(chown > 0, "vanish_queue is never chowned");
+  assert.ok(sh.includes('_vanish_queue:/vanish"'));
+  assert.ok(chown < sh.indexOf("\ndocker compose up -d\n"), "chown must run before the stack starts");
+  assert.ok(sh.includes("docker compose restart vanish-scan vanish-exec"), "new scripts need a restart");
+});
+
+test("the executor stops loudly when it cannot write its own log", () => {
+  const sh = renderVanishExecutor(m);
+  assert.match(sh, /if ! touch "\$Q" "\$DONE"; then/);
+  assert.match(sh, /FATAL[\s\S]*exit 1/);
+});

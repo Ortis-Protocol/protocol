@@ -794,7 +794,8 @@ test("the federation mirror's volume is chowned before strfry starts", () => {
 
 test("a node with no peers has no mirror volume to chown", () => {
   const noPeers = { ...relayOnly, peers: [] };
-  assert.equal(/chown -R 1000:1000/.test(renderBootstrap(noPeers)), false);
+  // The deletion queue is chowned on every relay node; only the MIRROR volume is peer-only.
+  assert.equal(/_mirror_db:/.test(renderBootstrap(noPeers)), false);
 });
 
 test("pinned AI roles route to the node's own GPU host; frontier roles stay pass-through", () => {

@@ -1906,7 +1906,13 @@ set -u
 
 Q=/vanish/queue.log
 DONE=/vanish/done.log
-touch "$Q" "$DONE"
+if ! touch "$Q" "$DONE"; then
+  # Without its done log this loop would spin forever and delete nothing, while
+  # the container looks healthy. Exit, so it shows up as a restart loop.
+  echo "[vanish-exec] FATAL: /vanish is not writable for uid $(id -u) — no deletion can run. Fix: chown the vanish_queue volume to 1000:1000"
+  sleep 10
+  exit 1
+fi
 
 if ! /app/strfry delete --help >/dev/null 2>&1; then
   echo "[vanish-exec] WARNING: this strfry build lacks 'delete' — requests will be marked done but NOT executed (see header)"
@@ -3088,6 +3094,16 @@ fi
 docker run --rm -v "$(basename "$PWD")_mirror_db:/db" alpine:3 \\
   sh -c 'chown -R 1000:1000 /db' >/dev/null 2>&1 || true`
     : ""
+}${
+  m.services?.chat?.nostr
+    ? `
+
+# 2f. Same again for the deletion queue: the scanner (root) and the executor
+# (strfry, uid 1000) share this volume. Root-owned, the executor cannot write
+# its done log, so members' deletion requests queue up and never run.
+docker run --rm -v "$(basename "$PWD")_vanish_queue:/vanish" alpine:3 \\
+  chown -R 1000:1000 /vanish || echo "WARNING: could not chown the vanish_queue volume — deletion requests will NOT run"`
+    : ""
 }
 
 # 3. Bring up the stack (idempotent).
@@ -3098,7 +3114,15 @@ docker compose up -d
 # observed to report success while continuing to serve the OLD routes, so restart
 # is the only reliable way to apply routing changes (~1s of downtime).
 docker compose restart caddy 2>/dev/null || true
-
+${
+  m.services?.chat?.nostr
+    ? `
+# 3c. The deletion scripts are single-file/dir bind mounts too: a running
+# container keeps the old code until it is restarted.
+docker compose restart vanish-scan vanish-exec 2>/dev/null || true
+`
+    : ""
+}
 ${nc}
 ${ops}
 echo "Applied node \\"${m.id}\\". Verify: docker compose ps"
