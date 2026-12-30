@@ -185,7 +185,7 @@ Posts you make with it are real and public.
 - **Replies from other apps do not show in the Ortis app.** They are on the relay and in the index.
 - **There is no way to upload a picture** to the node's media store from an app yet.
 - **There is no test community.** You test against the real Röbel node, and a member of Röbel has to allow your app.
-- **Links do not open the Ortis app** until its next release. Use the QR code, or let the member paste the link.
+- **Links open the Ortis app only in its newest Android preview.** With other versions, use the QR code, or let the member paste the link.
 - **Organisations cannot give keys to apps.** Only people can.
 - **Calendar events, articles and listings** cannot be written with an app key.
 
