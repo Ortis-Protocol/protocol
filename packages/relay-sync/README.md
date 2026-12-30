@@ -17,6 +17,20 @@ Each pass:
 **Revocation is not a special case:** a wallet that no longer holds the NFT simply fails
 verification and is absent from the next write.
 
+## Open sign-up (optional)
+
+With `SIGNUP_PORT` set, the service also answers `POST /signup` and `POST /signup/forget`
+([`src/signup.ts`](src/signup.ts), OSP-4 section 3.2), so a person can become a member of the
+relay without the operator or any login provider. A node switches it on with `services.signup`
+in its manifest; the CLI renders the route, the environment and lower posting limits for
+members who are not citizens.
+
+- It only adds bindings. It never replaces one, and never removes a revoked one.
+- New accounts are limited per connection (`SIGNUP_PER_CONNECTION`, default 5 a day) and per
+  node (`SIGNUP_PER_DAY`, default 50). The counters are in memory and reset on a restart.
+- A sign-up starts a pass at once. The relay rereads its lists every minute, so a new member
+  can usually write after one to three minutes.
+
 ## The fail-closed rule
 
 Any registry-fetch or RPC failure **aborts the pass and leaves the allow-list untouched.**

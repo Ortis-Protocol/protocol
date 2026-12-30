@@ -669,13 +669,16 @@ export function renderCaddyfile(m: NetizenManifest): string {
   // The index is public by design: it is how a PEER's agent asks this node a
   // question, and everything in it came off world-readable relays.
   const indexUrl = m.services.indexer?.publicRead;
+  // Open sign-up is served by relay-sync, which writes the member list. It shares
+  // the index hostname so that it needs no DNS record of its own.
+  const signupRoute = m.services.signup ? "  handle /signup* {\n    reverse_proxy relay-sync:8090\n  }\n" : "";
   if (indexUrl && m.services.metering) {
     // Metering wraps the free API rather than replacing it: paid paths go to
     // the gateway, everything else stays exactly the free indexer. `handle`
     // blocks are order-sensitive — the catch-all MUST come last (same lesson
     // as the Collabora block above).
     blocks.push(`${hostname(indexUrl)} {
-  handle /bulk/* {
+${signupRoute}  handle /bulk/* {
     reverse_proxy gateway:8402
   }
   handle /export* {
@@ -694,6 +697,8 @@ export function renderCaddyfile(m: NetizenManifest): string {
     reverse_proxy indexer:8080
   }
 }`);
+  } else if (indexUrl && signupRoute) {
+    blocks.push(`${hostname(indexUrl)} {\n${signupRoute}  handle {\n    reverse_proxy indexer:8080\n  }\n}`);
   } else if (indexUrl) {
     blocks.push(`${hostname(indexUrl)} {\n  reverse_proxy indexer:8080\n}`);
   }
@@ -926,6 +931,16 @@ function composeYml(m: NetizenManifest): string {
       AGENT_PUBKEYS: "${agentKeys.join(",")}"${
         m.services.publisher
           ? `\n      # Publisher-derived org identities join the allow-list every pass.\n      EXTRA_KEYS_FILE: "/etc/strfry/publisher-keys.txt"`
+          : ""
+      }${
+        m.services.signup
+          ? `
+      # Open sign-up (OSP-4 section 3.2), reached through the index hostname.
+      SIGNUP_PORT: "8090"
+      SIGNUP_PER_CONNECTION: "${m.services.signup.perConnection ?? 5}"
+      SIGNUP_PER_DAY: "${m.services.signup.perDay ?? 50}"
+      PUBLIC_RELAY_URLS: "${m.services.chat?.nostr?.relay ?? ""}"
+    expose: ["8090"]`
           : ""
       }
     depends_on: [strfry]`,
@@ -1597,6 +1612,9 @@ export const NOSTR_MAX_EVENT_BYTES = 65536;
 export const NOSTR_RATE_EXEMPT_KINDS = [5, 62];
 export const NOSTR_RATE_BURST = 20;
 export const NOSTR_RATE_PER_HOUR = 120;
+/** With open sign-up, members who are not citizens get less: their accounts cost nothing to make. */
+export const NOSTR_OPEN_BURST = 10;
+export const NOSTR_OPEN_PER_HOUR = 30;
 
 /**
  * The Nostr write policy. Rendered by the installer so every node gets the same
@@ -1624,7 +1642,8 @@ export function renderNostrPolicyAwk(m: NetizenManifest): string {
 #    within ${NOSTR_DELEGATED_MAX_SKEW_SECONDS} s of now. Citizen-only kinds and the rate limit then
 #    follow the MEMBER, not the app key
 #  - token bucket per pubkey: burst ${NOSTR_RATE_BURST}, ${NOSTR_RATE_PER_HOUR}/hour (authorities and
-#    deletion / vanish kinds ${NOSTR_RATE_EXEMPT_KINDS.join(", ")} exempt)
+#    deletion / vanish kinds ${NOSTR_RATE_EXEMPT_KINDS.join(", ")} exempt; with open sign-up, members who are
+#    not on the citizens list get burst ${NOSTR_OPEN_BURST}, ${NOSTR_OPEN_PER_HOUR}/hour)
 # Lists are re-read when receivedAt is >= 60 s past the last load.
 function loadlist(path, arr,    l) {
   split("", arr)
@@ -1688,6 +1707,7 @@ BEGIN {
   setof("${NOSTR_RATE_EXEMPT_KINDS.join(" ")}", rateExemptKinds)
   BURST = ${NOSTR_RATE_BURST}
   RATE = ${NOSTR_RATE_PER_HOUR} / 3600
+  OPEN = ${m.services.signup ? 1 : 0}   # open sign-up declared in the manifest
   loadall()
   lastLoad = -1
   now = 0
@@ -1755,10 +1775,12 @@ BEGIN {
   if ((kind in citizenKinds) && !(rk in citizens)) { reply(id, "reject", "blocked: citizens only"); next }
 
   if (kind in rateExemptKinds) { reply(id, "accept", ""); next }
+  burst = BURST; rate = RATE
+  if (OPEN && !(rk in citizens)) { burst = ${NOSTR_OPEN_BURST}; rate = ${NOSTR_OPEN_PER_HOUR} / 3600 }
   if (rk in last) {
-    tk = tokens[rk] + (now - last[rk]) * RATE
-    if (tk > BURST) tk = BURST
-  } else tk = BURST
+    tk = tokens[rk] + (now - last[rk]) * rate
+    if (tk > burst) tk = burst
+  } else tk = burst
   last[rk] = now
   if (tk < 1) { tokens[rk] = tk; reply(id, "reject", "rate-limited: slow down"); next }
   tokens[rk] = tk - 1

@@ -5,14 +5,17 @@ import { parseAllowList } from "./allowlist.js";
 import { syncAppKeys } from "./appkeys.js";
 import { createGnosisVerifier } from "./chain.js";
 import { createSupabaseRegistry } from "./registry.js";
+import { createRunner } from "./runner.js";
+import { createSignup, createSignupServer, createSupabaseBindingStore } from "./signup.js";
 import { assertDistinctPaths, syncAllowList } from "./sync.js";
 
 /**
  * `netizen-relay-sync` — runs on the sovereign node, next to the relay.
  *
- * Pull-based on purpose: the node opens outbound connections only, so this adds
- * no inbound attack surface to the box. Run it as a compose service; a crash
- * loop with `restart: unless-stopped` is a perfectly good supervisor.
+ * Pull-based on purpose: the syncer only opens outbound connections. The one
+ * exception is open sign-up, which listens when SIGNUP_PORT is set, that is
+ * when the manifest declares `services.signup`. Run it as a compose service; a
+ * crash loop with `restart: unless-stopped` is a perfectly good supervisor.
  */
 
 function required(name: string): string {
@@ -129,12 +132,34 @@ async function main(): Promise<void> {
     }
   };
 
-  await runPass();
+  const run = createRunner(runPass);
+  await run();
   if (once) return;
+
+  const signupPort = Number(process.env.SIGNUP_PORT ?? 0);
+  if (signupPort) {
+    // Two passes per sign-up: the first lists the new member, the second finds the
+    // grant for their browser key, which the relay only accepts once they are listed.
+    let second: ReturnType<typeof setTimeout> | undefined;
+    const signup = createSignup({
+      store: createSupabaseBindingStore({ url: required("SUPABASE_URL"), serviceKey: required("SUPABASE_SERVICE_KEY") }),
+      chain,
+      relayUrls: (process.env.PUBLIC_RELAY_URLS ?? "").split(",").map((u) => u.trim()).filter(Boolean),
+      perConnection: Number(process.env.SIGNUP_PER_CONNECTION ?? 5),
+      perDay: Number(process.env.SIGNUP_PER_DAY ?? 50),
+      onChange: () => {
+        void run();
+        clearTimeout(second);
+        second = setTimeout(() => void run(), 100_000);
+      },
+      log: (message) => console.log(`[${new Date().toISOString()}] ${message}`),
+    });
+    createSignupServer(signup).listen(signupPort, () => console.log(`sign-up listening on ${signupPort}`));
+  }
 
   console.log(`syncing every ${intervalSeconds}s`);
   setInterval(() => {
-    void runPass();
+    void run();
   }, intervalSeconds * 1000);
 }
 

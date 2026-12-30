@@ -32,3 +32,6 @@ export type {
 
 export { grantRemovals, parseAppKeys, renderAppKeys, resolveAppKeys, syncAppKeys, writeAppKeys } from "./appkeys.js";
 export type { AppKeyEntry, AppKeyResolution } from "./appkeys.js";
+export { createRunner } from "./runner.js";
+export { createSignup, createSignupServer, createSupabaseBindingStore } from "./signup.js";
+export type { BindingStore, SignupAnswer, SignupDeps } from "./signup.js";

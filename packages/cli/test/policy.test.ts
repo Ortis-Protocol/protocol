@@ -59,9 +59,9 @@ function line(pubkey: string, kind: number, receivedAt = 1_800_000_000, content 
   return JSON.stringify({ type: "new", event, receivedAt, sourceType: "IP4", sourceInfo: "127.0.0.1" });
 }
 
-function run(lines: string[], agents = ""): { action: string; msg?: string }[] {
+function run(lines: string[], agents = "", manifest = roebel): { action: string; msg?: string }[] {
   const dir = mkdtempSync(join(tmpdir(), "policy-"));
-  writeFileSync(join(dir, "policy.awk"), renderNostrPolicyAwk(roebel));
+  writeFileSync(join(dir, "policy.awk"), renderNostrPolicyAwk(manifest));
   writeFileSync(join(dir, "members.txt"), `# members\n${MEMBER}\n${CITIZEN.toUpperCase()}\n`);
   writeFileSync(join(dir, "citizens.txt"), `${CITIZEN}\n`);
   writeFileSync(join(dir, "publisher-keys.txt"), `# publisher\n${AUTHORITY}\n`);
@@ -274,4 +274,16 @@ test("without an app keys file, members still write and app keys are refused", (
   assert.equal(r.status, 0, r.stderr);
   const out = r.stdout.trim().split("\n").map((l) => JSON.parse(l));
   assert.deepEqual(out.map((o) => o.action), ["accept", "reject"]);
+});
+
+const open = { ...roebel, services: { ...roebel.services, signup: { url: "https://index.example/signup" } } };
+
+test("with open sign-up a member who is not a citizen gets a smaller budget; a citizen keeps theirs", () => {
+  const accepted = (out: { action: string }[]) => out.filter((r) => r.action === "accept").length;
+  const many = (key: string) => Array.from({ length: 25 }, () => line(key, 1));
+  assert.equal(accepted(run(many(MEMBER), "", open)), 10);
+  assert.equal(accepted(run(many(CITIZEN), "", open)), 20);
+  assert.equal(accepted(run(many(MEMBER))), 20);
+  // An app key does not buy a second budget.
+  assert.equal(accepted(run(Array.from({ length: 25 }, () => delegated(APP, [MEMBER], 1)), "", open)), 10);
 });
