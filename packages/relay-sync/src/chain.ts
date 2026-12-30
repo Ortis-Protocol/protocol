@@ -40,6 +40,14 @@ export interface GnosisVerifierOptions {
   client?: PublicClient;
 }
 
+/** The node answered, but the call reverted or there is no contract at the address. */
+function answeredWithoutResult(error: unknown): boolean {
+  for (let e = error as { name?: string; cause?: unknown } | undefined, i = 0; e && i < 10; e = e.cause as typeof e, i++) {
+    if (e.name === "ContractFunctionRevertedError" || e.name === "ContractFunctionZeroDataError") return true;
+  }
+  return false;
+}
+
 /**
  * The on-chain half of verification, against Gnosis.
  *
@@ -109,13 +117,20 @@ export function createGnosisVerifier(options: GnosisVerifierOptions): ChainVerif
       });
 
       for (const candidate of candidates) {
-        const isAdmin = await client.readContract({
-          address: address as `0x${string}`,
-          abi: IS_ADMIN_ABI,
-          functionName: "isAdmin",
-          args: [candidate.address as `0x${string}`],
-        });
-        if (isAdmin) return true;
+        try {
+          const isAdmin = await client.readContract({
+            address: address as `0x${string}`,
+            abi: IS_ADMIN_ABI,
+            functionName: "isAdmin",
+            args: [candidate.address as `0x${string}`],
+          });
+          if (isAdmin) return true;
+        } catch (error) {
+          // A Safe has no isAdmin, and an account not yet deployed has no code at
+          // all. That is a "no" from this account, not a fault of the node:
+          // throwing would let one such row stop the sync for the whole town.
+          if (!answeredWithoutResult(error)) throw error;
+        }
       }
 
       // Genuinely not an admin — but only say so if the node is actually healthy,

@@ -397,6 +397,21 @@ const Services = z.object({
     })
     .optional(),
   /**
+   * Open sign-up: anyone may bind an account they made themselves and then write
+   * to the relay (OSP-4 section 3.2). Declaring it IS the decision to let people
+   * who are not citizens publish. The limits bound what a script can do with
+   * free accounts; clients read `url` to know where to register.
+   */
+  signup: z
+    .object({
+      url: z.string().url().startsWith("https://"),
+      /** New accounts per connection and day. Default 5. */
+      perConnection: z.number().int().positive().optional(),
+      /** New accounts per day, all connections together. Default 50. */
+      perDay: z.number().int().positive().optional(),
+    })
+    .optional(),
+  /**
    * The public-data publisher: mirrors the node's public datasets onto its own
    * relay as signed replaceable events, each under a node-held per-organisation
    * identity. Naming a dataset here IS the decision to make it open data —
@@ -922,6 +937,17 @@ export const NetizenManifestSchema = z.object({
     })
     .optional(),
 })
+  .superRefine((m, ctx) => {
+    const signup = m.services.signup;
+    if (!signup) return;
+    const index = m.services.indexer?.publicRead?.replace(/\/+$/, "");
+    if (!index || signup.url !== `${index}/signup`) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["services", "signup", "url"], message: "signup.url must be services.indexer.publicRead followed by /signup" });
+    }
+    if (!m.services.chat?.nostr || !m.services.backend || !m.contracts) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["services", "signup"], message: "signup requires services.chat.nostr, services.backend and contracts: relay-sync serves it" });
+    }
+  })
   .superRefine((m, ctx) => {
     const met = m.services.metering;
     if (!met) return;
